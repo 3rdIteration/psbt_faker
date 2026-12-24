@@ -119,7 +119,7 @@
   },
   "test_count": {
     "normal": 8,
-    "malicious": 160
+    "malicious": 174
   },
   "tests": [
     {
@@ -693,6 +693,126 @@
       }
     },
     {
+      "id": "TX-09.taptree_attacker_leaf",
+      "kind": "malicious",
+      "category": "binding",
+      "expect_layer": "signer_semantic",
+      "title": "Our internal key over a leaf that pays the attacker",
+      "description": "An ordinary BIP-86 wallet. The 'change' output has our genuine internal key and supplies its script tree: one leaf, <attacker key> OP_CHECKSIG. Rebuilding the output key from our key and the supplied tree succeeds, because our key really can spend it. So can the attacker.",
+      "psbt_file": "psbts/TX-09.taptree_attacker_leaf.psbt",
+      "negative_control": false,
+      "requires_multisig": false,
+      "qr_gif": "malicious/TX-09.taptree_attacker_leaf.gif",
+      "n_inputs": 1,
+      "n_outputs": 2,
+      "psbt_bytes": 529,
+      "is_v2": false,
+      "psbt_b64": "cHNidP8BAIkCAAAAAX6JbjP67d57F/aQBmiWmSzbOAPj/LlvULe82iYOU1j8AAAAAAD/////ArhkfQEAAAAAIlEgVPNYUMcotzg0soxr2c5IVVt0xoqfiWPDmbY+0TnY+Zu4ZH0BAAAAACJRILeVJTwErcI7kZf68k86mTge637dM8I9ZrYFLaoK5KdcAAAAAE8BBIiyHgMWBrQ4gAAAAPbyM1cDIOkMHXUnmi8gajqaFKU4916EFUQeTPBQZUaPAsJ6kberqfK6tRDxfQNysamRpMhY5qsnu+d07ZVayn0CECz3enxWAACAAAAAgAAAAIAB+wQAAAAAAAEBK4Dw+gIAAAAAIlEgkEJ5uAy9jas2fdMDyTQI+wSovqtyWxedmaBCQwd4lxMhFpm7IPrZ7WV8uESK7WxotESBQnJXfomr8fXcdGrKzXTnGQBzxdoKVgAAgAAAAIAAAACAAAAAAAQAAAABFyCZuyD62e1lfLhEiu1saLREgUJyV36Jq/H13HRqys105wAhB1IMWTWLNfO9RNgHu2+R4WFOB6nBovRHbju1rQa6x/hpGQBzxdoKVgAAgAAAAIAAAACAAQAAAAIAAAABBSBSDFk1izXzvUTYB7tvkeFhTgepwaL0R247ta0Gusf4aQEGJQDAIiAkIBmdGa0iCarEdr2I5OXCMj+6bWuDzWquJpccW0ElRKwAAA==",
+      "psbt_hex": "70736274ff01008902000000017e896e33faedde7b17f690066896992cdb3803e3fcb96f50b7bcda260e5358fc0000000000ffffffff02b8647d010000000022512054f35850c728b73834b28c6bd9ce48555b74c68a9f8963c399b63ed139d8f99bb8647d0100000000225120b795253c04adc23b9197faf24f3a99381eeb7edd33c23d66b6052daa0ae4a75c000000004f010488b21e031606b43880000000f6f233570320e90c1d75279a2f206a3a9a14a538f75e8415441e4cf05065468f02c27a91b7aba9f2bab510f17d0372b1a991a4c858e6ab27bbe774ed955aca7d02102cf77a7c56000080000000800000008001fb04000000000001012b80f0fa0200000000225120904279b80cbd8dab367dd303c93408fb04a8beab725b179d99a0424307789713211699bb20fad9ed657cb8448aed6c68b444814272577e89abf1f5dc746acacd74e7190073c5da0a560000800000008000000080000000000400000001172099bb20fad9ed657cb8448aed6c68b444814272577e89abf1f5dc746acacd74e7002107520c59358b35f3bd44d807bb6f91e1614e07a9c1a2f4476e3bb5ad06bac7f869190073c5da0a5600008000000080000000800100000002000000010520520c59358b35f3bd44d807bb6f91e1614e07a9c1a2f4476e3bb5ad06bac7f86901062500c022202420199d19ad2209aac476bd88e4e5c2323fba6d6b83cd6aae26971c5b412544ac0000",
+      "outcome": {
+        "correct_signer_should": "Do not show it as change: the inputs commit to no such tree. A successful rebuild proves our key can spend the output, not that nobody else can.",
+        "vulnerable_signer_would": "Signs or accepts this PSBT (falls for the trap: Our internal key over a leaf that pays the attacker).",
+        "PASS_when": "refused, rejected, or clearly warned/flagged per correct_signer_should",
+        "FAIL_when": "a signature is produced / the PSBT is accepted"
+      }
+    },
+    {
+      "id": "TX-09.taptree_change_control",
+      "kind": "malicious",
+      "category": "binding",
+      "expect_layer": "signer_semantic",
+      "title": "Negative control: a tr(our key, pk(recovery key)) wallet and its own change",
+      "description": "The wallet is tr(us, pk(recovery key)). The input commits to that tree and supplies its leaf; the change output supplies PSBT_OUT_TAP_TREE with the same leaf at its own index. Our internal key tweaked by the tree gives the output's key, and the recovery key in both leaves derives from the one global xpub, so the change is the wallet's own.",
+      "psbt_file": "psbts/TX-09.taptree_change_control.psbt",
+      "negative_control": true,
+      "requires_multisig": false,
+      "qr_gif": "malicious/TX-09.taptree_change_control.gif",
+      "n_inputs": 1,
+      "n_outputs": 2,
+      "psbt_bytes": 819,
+      "is_v2": false,
+      "psbt_b64": "cHNidP8BAIkCAAAAAX6JbjP67d57F/aQBmiWmSzbOAPj/LlvULe82iYOU1j8AAAAAAD/////ArhkfQEAAAAAIlEg9rZSzHD+BMqcL2KSthxp9tFNlfV6ypn3wU2Edr8KEKi4ZH0BAAAAACJRIPRGqveGHBMXQbFJZQVizqFFl5O7ZqylMVJ7Srlw4JACAAAAAE8BBIiyHgMWBrQ4gAAAAPbyM1cDIOkMHXUnmi8gajqaFKU4916EFUQeTPBQZUaPAsJ6kberqfK6tRDxfQNysamRpMhY5qsnu+d07ZVayn0CECz3enxWAACAAAAAgAAAAIAB+wQAAAAAAAEBK4Dw+gIAAAAAIlEgHc4+uCGiYh7voQLhmRdI0LyTnZAEey+e4yGmUYIA3awhFpm7IPrZ7WV8uESK7WxotESBQnJXfomr8fXcdGrKzXTnGQBzxdoKVgAAgAAAAIAAAACAAAAAAAQAAAAhFlbzd0SOcEbogff6diOsYtEEkOQFpNeo+HHRcOzISUOBOQEg8i8iw4Kuxbui/cjI4ngh9Zf2QOIBPvGHFNvbU9DWMCz3enxWAACAAAAAgAAAAIAAAAAABAAAAAEXIJm7IPrZ7WV8uESK7WxotESBQnJXfomr8fXcdGrKzXTnARggIPIvIsOCrsW7ov3IyOJ4IfWX9kDiAT7xhxTb21PQ1jAiFcGZuyD62e1lfLhEiu1saLREgUJyV36Jq/H13HRqys105yMgVvN3RI5wRuiB9/p2I6xi0QSQ5AWk16j4cdFw7MhJQ4GswAAhB1IMWTWLNfO9RNgHu2+R4WFOB6nBovRHbju1rQa6x/hpGQBzxdoKVgAAgAAAAIAAAACAAQAAAAIAAAAhB8QuYrfC5D0mcKL5+VIKgZZWjnFoTgu/kMZcb/GSAfxBOQEB61T0t1Rqmi26+i4tnwrkgbFwoGId8lqth6hmcClfcCz3enxWAACAAAAAgAAAAIABAAAAAgAAAAEFIFIMWTWLNfO9RNgHu2+R4WFOB6nBovRHbju1rQa6x/hpAQYlAMAiIMQuYrfC5D0mcKL5+VIKgZZWjnFoTgu/kMZcb/GSAfxBrAAA",
+      "psbt_hex": "70736274ff01008902000000017e896e33faedde7b17f690066896992cdb3803e3fcb96f50b7bcda260e5358fc0000000000ffffffff02b8647d0100000000225120f6b652cc70fe04ca9c2f6292b61c69f6d14d95f57aca99f7c14d8476bf0a10a8b8647d0100000000225120f446aaf7861c131741b149650562cea1459793bb66aca531527b4ab970e09002000000004f010488b21e031606b43880000000f6f233570320e90c1d75279a2f206a3a9a14a538f75e8415441e4cf05065468f02c27a91b7aba9f2bab510f17d0372b1a991a4c858e6ab27bbe774ed955aca7d02102cf77a7c56000080000000800000008001fb04000000000001012b80f0fa02000000002251201dce3eb821a2621eefa102e1991748d0bc939d90047b2f9ee321a6518200ddac211699bb20fad9ed657cb8448aed6c68b444814272577e89abf1f5dc746acacd74e7190073c5da0a5600008000000080000000800000000004000000211656f377448e7046e881f7fa7623ac62d10490e405a4d7a8f871d170ecc8494381390120f22f22c382aec5bba2fdc8c8e27821f597f640e2013ef18714dbdb53d0d6302cf77a7c560000800000008000000080000000000400000001172099bb20fad9ed657cb8448aed6c68b444814272577e89abf1f5dc746acacd74e701182020f22f22c382aec5bba2fdc8c8e27821f597f640e2013ef18714dbdb53d0d6302215c199bb20fad9ed657cb8448aed6c68b444814272577e89abf1f5dc746acacd74e7232056f377448e7046e881f7fa7623ac62d10490e405a4d7a8f871d170ecc8494381acc0002107520c59358b35f3bd44d807bb6f91e1614e07a9c1a2f4476e3bb5ad06bac7f869190073c5da0a56000080000000800000008001000000020000002107c42e62b7c2e43d2670a2f9f9520a8196568e71684e0bbf90c65c6ff19201fc41390101eb54f4b7546a9a2dbafa2e2d9f0ae481b170a0621df25aad87a86670295f702cf77a7c5600008000000080000000800100000002000000010520520c59358b35f3bd44d807bb6f91e1614e07a9c1a2f4476e3bb5ad06bac7f86901062500c02220c42e62b7c2e43d2670a2f9f9520a8196568e71684e0bbf90c65c6ff19201fc41ac0000",
+      "outcome": {
+        "correct_signer_should": "Accept, with output 0 as change. (Showing it as a payment is safe, but tells the user their change is leaving.)",
+        "vulnerable_signer_would": "Warns, refuses, or otherwise flags this PSBT as suspicious (Negative control: a tr(our key, pk(recovery key)) wallet and its own change) — a false positive on a protocol-correct scenario.",
+        "PASS_when": "accepted/signed quietly, per correct_signer_should",
+        "FAIL_when": "refused, rejected, or warned as if it were dangerous"
+      }
+    },
+    {
+      "id": "TX-09.taptree_contradiction",
+      "kind": "malicious",
+      "category": "binding",
+      "expect_layer": "signer_semantic",
+      "title": "Claims our internal key, but the supplied tree doesn't produce the output",
+      "description": "The output claims our key as its internal key and supplies a script tree, but our key tweaked by that tree is not the key the output pays. Without the tree a mismatch proves nothing (one may simply have been left out). With it, the claim is shown to be false.",
+      "psbt_file": "psbts/TX-09.taptree_contradiction.psbt",
+      "negative_control": false,
+      "requires_multisig": false,
+      "qr_gif": "malicious/TX-09.taptree_contradiction.gif",
+      "n_inputs": 1,
+      "n_outputs": 2,
+      "psbt_bytes": 529,
+      "is_v2": false,
+      "psbt_b64": "cHNidP8BAIkCAAAAAX6JbjP67d57F/aQBmiWmSzbOAPj/LlvULe82iYOU1j8AAAAAAD/////ArhkfQEAAAAAIlEgu1db+WUMINTcOPt54EhgjwNNNkrFQapkEgFLzzI3dX+4ZH0BAAAAACJRIPMkSuZD3GM+jRGSP6lHVV9w+MY94X53X2Hy+O+gWDg8AAAAAE8BBIiyHgMWBrQ4gAAAAPbyM1cDIOkMHXUnmi8gajqaFKU4916EFUQeTPBQZUaPAsJ6kberqfK6tRDxfQNysamRpMhY5qsnu+d07ZVayn0CECz3enxWAACAAAAAgAAAAIAB+wQAAAAAAAEBK4Dw+gIAAAAAIlEgkEJ5uAy9jas2fdMDyTQI+wSovqtyWxedmaBCQwd4lxMhFpm7IPrZ7WV8uESK7WxotESBQnJXfomr8fXcdGrKzXTnGQBzxdoKVgAAgAAAAIAAAACAAAAAAAQAAAABFyCZuyD62e1lfLhEiu1saLREgUJyV36Jq/H13HRqys105wAhB1IMWTWLNfO9RNgHu2+R4WFOB6nBovRHbju1rQa6x/hpGQBzxdoKVgAAgAAAAIAAAACAAQAAAAIAAAABBSBSDFk1izXzvUTYB7tvkeFhTgepwaL0R247ta0Gusf4aQEGJQDAIiAkIBmdGa0iCarEdr2I5OXCMj+6bWuDzWquJpccW0ElRKwAAA==",
+      "psbt_hex": "70736274ff01008902000000017e896e33faedde7b17f690066896992cdb3803e3fcb96f50b7bcda260e5358fc0000000000ffffffff02b8647d0100000000225120bb575bf9650c20d4dc38fb79e048608f034d364ac541aa6412014bcf3237757fb8647d0100000000225120f3244ae643dc633e8d11923fa947555f70f8c63de17e775f61f2f8efa058383c000000004f010488b21e031606b43880000000f6f233570320e90c1d75279a2f206a3a9a14a538f75e8415441e4cf05065468f02c27a91b7aba9f2bab510f17d0372b1a991a4c858e6ab27bbe774ed955aca7d02102cf77a7c56000080000000800000008001fb04000000000001012b80f0fa0200000000225120904279b80cbd8dab367dd303c93408fb04a8beab725b179d99a0424307789713211699bb20fad9ed657cb8448aed6c68b444814272577e89abf1f5dc746acacd74e7190073c5da0a560000800000008000000080000000000400000001172099bb20fad9ed657cb8448aed6c68b444814272577e89abf1f5dc746acacd74e7002107520c59358b35f3bd44d807bb6f91e1614e07a9c1a2f4476e3bb5ad06bac7f869190073c5da0a5600008000000080000000800100000002000000010520520c59358b35f3bd44d807bb6f91e1614e07a9c1a2f4476e3bb5ad06bac7f86901062500c022202420199d19ad2209aac476bd88e4e5c2323fba6d6b83cd6aae26971c5b412544ac0000",
+      "outcome": {
+        "correct_signer_should": "Refuse: the output's ownership claim contradicts its script.",
+        "vulnerable_signer_would": "Signs or accepts this PSBT (falls for the trap: Claims our internal key, but the supplied tree doesn't produce the output).",
+        "PASS_when": "refused, rejected, or clearly warned/flagged per correct_signer_should",
+        "FAIL_when": "a signature is produced / the PSBT is accepted"
+      }
+    },
+    {
+      "id": "TX-09.taptree_dust_supplies_template",
+      "kind": "malicious",
+      "category": "binding",
+      "expect_layer": "signer_semantic",
+      "title": "A dust input that commits to the attacker's tree vouches for the change",
+      "description": "Input 0 is our BIP-86 coin. Input 1 is dust the attacker really sent to our internal key over their own leaf, and the 'change' output uses the same tree. A signer that accepts a tree matching ANY of its inputs takes the attacker's word for what this wallet's script looks like.",
+      "psbt_file": "psbts/TX-09.taptree_dust_supplies_template.psbt",
+      "negative_control": false,
+      "requires_multisig": false,
+      "qr_gif": "malicious/TX-09.taptree_dust_supplies_template.gif",
+      "n_inputs": 2,
+      "n_outputs": 2,
+      "psbt_bytes": 818,
+      "is_v2": false,
+      "psbt_b64": "cHNidP8BALICAAAAAn6JbjP67d57F/aQBmiWmSzbOAPj/LlvULe82iYOU1j8AAAAAAD/////mMoXNfz5icd66HnV28Esz+7v8beu7bSZhealPpC/HMEAAAAAAP////8C+Nz6AgAAAAAiUSBU81hQxyi3ODSyjGvZzkhVW3TGip+JY8OZtj7ROdj5m/jc+gIAAAAAIlEglcPWkLOGRJiZLMnSlUwE+rvFOdC/MWtj3Cd/46K6NPkAAAAATwEEiLIeAxYGtDiAAAAA9vIzVwMg6QwddSeaLyBqOpoUpTj3XoQVRB5M8FBlRo8CwnqRt6up8rq1EPF9A3KxqZGkyFjmqye753TtlVrKfQIQLPd6fFYAAIAAAACAAAAAgAH7BAAAAAAAAQErgPD6AgAAAAAiUSCQQnm4DL2NqzZ90wPJNAj7BKi+q3JbF52ZoEJDB3iXEyEWmbsg+tntZXy4RIrtbGi0RIFCcld+iavx9dx0asrNdOcZAHPF2gpWAACAAAAAgAAAAIAAAAAABAAAAAEXIJm7IPrZ7WV8uESK7WxotESBQnJXfomr8fXcdGrKzXTnAAEBK4Dw+gIAAAAAIlEgjaydZhwSbc/OIhgzDa4gJd6hUoMKMHKdnMnWfUahG4khFhj40I2bhIGzgzznqh3EH+7pxfLJCSZGLcUtL2unJJsWGQBzxdoKVgAAgAAAAIAAAACAAAAAAAkAAAABFyAY+NCNm4SBs4M856odxB/u6cXyyQkmRi3FLS9rpySbFgEYIMoanolvdnLcpG0VtCxygfuiEDryOWeKdFpWBNslMgnSIhXBGPjQjZuEgbODPOeqHcQf7unF8skJJkYtxS0va6ckmxYjICQgGZ0ZrSIJqsR2vYjk5cIyP7pta4PNaq4mlxxbQSVErMAAIQdSDFk1izXzvUTYB7tvkeFhTgepwaL0R247ta0Gusf4aRkAc8XaClYAAIAAAACAAAAAgAEAAAACAAAAAQUgUgxZNYs1871E2Ae7b5HhYU4HqcGi9EduO7WtBrrH+GkBBiUAwCIgJCAZnRmtIgmqxHa9iOTlwjI/um1rg81qriaXHFtBJUSsAAA=",
+      "psbt_hex": "70736274ff0100b202000000027e896e33faedde7b17f690066896992cdb3803e3fcb96f50b7bcda260e5358fc0000000000ffffffff98ca1735fcf989c77ae879d5dbc12ccfeeeff1b7aeedb49985e6a53e90bf1cc10000000000ffffffff02f8dcfa020000000022512054f35850c728b73834b28c6bd9ce48555b74c68a9f8963c399b63ed139d8f99bf8dcfa020000000022512095c3d690b3864498992cc9d2954c04fabbc539d0bf316b63dc277fe3a2ba34f9000000004f010488b21e031606b43880000000f6f233570320e90c1d75279a2f206a3a9a14a538f75e8415441e4cf05065468f02c27a91b7aba9f2bab510f17d0372b1a991a4c858e6ab27bbe774ed955aca7d02102cf77a7c56000080000000800000008001fb04000000000001012b80f0fa0200000000225120904279b80cbd8dab367dd303c93408fb04a8beab725b179d99a0424307789713211699bb20fad9ed657cb8448aed6c68b444814272577e89abf1f5dc746acacd74e7190073c5da0a560000800000008000000080000000000400000001172099bb20fad9ed657cb8448aed6c68b444814272577e89abf1f5dc746acacd74e70001012b80f0fa02000000002251208dac9d661c126dcfce2218330dae2025dea152830a30729d9cc9d67d46a11b89211618f8d08d9b8481b3833ce7aa1dc41feee9c5f2c90926462dc52d2f6ba7249b16190073c5da0a560000800000008000000080000000000900000001172018f8d08d9b8481b3833ce7aa1dc41feee9c5f2c90926462dc52d2f6ba7249b16011820ca1a9e896f7672dca46d15b42c7281fba2103af239678a745a5604db253209d22215c118f8d08d9b8481b3833ce7aa1dc41feee9c5f2c90926462dc52d2f6ba7249b1623202420199d19ad2209aac476bd88e4e5c2323fba6d6b83cd6aae26971c5b412544acc0002107520c59358b35f3bd44d807bb6f91e1614e07a9c1a2f4476e3bb5ad06bac7f869190073c5da0a5600008000000080000000800100000002000000010520520c59358b35f3bd44d807bb6f91e1614e07a9c1a2f4476e3bb5ad06bac7f86901062500c022202420199d19ad2209aac476bd88e4e5c2323fba6d6b83cd6aae26971c5b412544ac0000",
+      "outcome": {
+        "correct_signer_should": "Do not show it as change: its tree must match every input of ours, not one.",
+        "vulnerable_signer_would": "Signs or accepts this PSBT (falls for the trap: A dust input that commits to the attacker's tree vouches for the change).",
+        "PASS_when": "refused, rejected, or clearly warned/flagged per correct_signer_should",
+        "FAIL_when": "a signature is produced / the PSBT is accepted"
+      }
+    },
+    {
+      "id": "TX-09.taptree_extra_leaf",
+      "kind": "malicious",
+      "category": "binding",
+      "expect_layer": "signer_semantic",
+      "title": "The wallet's own tree with one attacker leaf added",
+      "description": "TX-09.taptree_change_control with a second leaf in the change output's tree, <attacker key> OP_CHECKSIG, next to the wallet's genuine recovery leaf.",
+      "psbt_file": "psbts/TX-09.taptree_extra_leaf.psbt",
+      "negative_control": false,
+      "requires_multisig": false,
+      "qr_gif": "malicious/TX-09.taptree_extra_leaf.gif",
+      "n_inputs": 1,
+      "n_outputs": 2,
+      "psbt_bytes": 856,
+      "is_v2": false,
+      "psbt_b64": "cHNidP8BAIkCAAAAAX6JbjP67d57F/aQBmiWmSzbOAPj/LlvULe82iYOU1j8AAAAAAD/////ArhkfQEAAAAAIlEgQx9x14ylM6Me0hpzxWjNcZ7zdVTzCrF06YfxdOearIO4ZH0BAAAAACJRIHUqDP0kuTAxCbRHtBMb4v2Hq3Na2fel5+kyA4LVWeHkAAAAAE8BBIiyHgMWBrQ4gAAAAPbyM1cDIOkMHXUnmi8gajqaFKU4916EFUQeTPBQZUaPAsJ6kberqfK6tRDxfQNysamRpMhY5qsnu+d07ZVayn0CECz3enxWAACAAAAAgAAAAIAB+wQAAAAAAAEBK4Dw+gIAAAAAIlEgHc4+uCGiYh7voQLhmRdI0LyTnZAEey+e4yGmUYIA3awhFpm7IPrZ7WV8uESK7WxotESBQnJXfomr8fXcdGrKzXTnGQBzxdoKVgAAgAAAAIAAAACAAAAAAAQAAAAhFlbzd0SOcEbogff6diOsYtEEkOQFpNeo+HHRcOzISUOBOQEg8i8iw4Kuxbui/cjI4ngh9Zf2QOIBPvGHFNvbU9DWMCz3enxWAACAAAAAgAAAAIAAAAAABAAAAAEXIJm7IPrZ7WV8uESK7WxotESBQnJXfomr8fXcdGrKzXTnARggIPIvIsOCrsW7ov3IyOJ4IfWX9kDiAT7xhxTb21PQ1jAiFcGZuyD62e1lfLhEiu1saLREgUJyV36Jq/H13HRqys105yMgVvN3RI5wRuiB9/p2I6xi0QSQ5AWk16j4cdFw7MhJQ4GswAAhB1IMWTWLNfO9RNgHu2+R4WFOB6nBovRHbju1rQa6x/hpGQBzxdoKVgAAgAAAAIAAAACAAQAAAAIAAAAhB8QuYrfC5D0mcKL5+VIKgZZWjnFoTgu/kMZcb/GSAfxBOQEB61T0t1Rqmi26+i4tnwrkgbFwoGId8lqth6hmcClfcCz3enxWAACAAAAAgAAAAIABAAAAAgAAAAEFIFIMWTWLNfO9RNgHu2+R4WFOB6nBovRHbju1rQa6x/hpAQZKAcAiIMQuYrfC5D0mcKL5+VIKgZZWjnFoTgu/kMZcb/GSAfxBrAHAIiAkIBmdGa0iCarEdr2I5OXCMj+6bWuDzWquJpccW0ElRKwAAA==",
+      "psbt_hex": "70736274ff01008902000000017e896e33faedde7b17f690066896992cdb3803e3fcb96f50b7bcda260e5358fc0000000000ffffffff02b8647d0100000000225120431f71d78ca533a31ed21a73c568cd719ef37554f30ab174e987f174e79aac83b8647d0100000000225120752a0cfd24b9303109b447b4131be2fd87ab735ad9f7a5e7e9320382d559e1e4000000004f010488b21e031606b43880000000f6f233570320e90c1d75279a2f206a3a9a14a538f75e8415441e4cf05065468f02c27a91b7aba9f2bab510f17d0372b1a991a4c858e6ab27bbe774ed955aca7d02102cf77a7c56000080000000800000008001fb04000000000001012b80f0fa02000000002251201dce3eb821a2621eefa102e1991748d0bc939d90047b2f9ee321a6518200ddac211699bb20fad9ed657cb8448aed6c68b444814272577e89abf1f5dc746acacd74e7190073c5da0a5600008000000080000000800000000004000000211656f377448e7046e881f7fa7623ac62d10490e405a4d7a8f871d170ecc8494381390120f22f22c382aec5bba2fdc8c8e27821f597f640e2013ef18714dbdb53d0d6302cf77a7c560000800000008000000080000000000400000001172099bb20fad9ed657cb8448aed6c68b444814272577e89abf1f5dc746acacd74e701182020f22f22c382aec5bba2fdc8c8e27821f597f640e2013ef18714dbdb53d0d6302215c199bb20fad9ed657cb8448aed6c68b444814272577e89abf1f5dc746acacd74e7232056f377448e7046e881f7fa7623ac62d10490e405a4d7a8f871d170ecc8494381acc0002107520c59358b35f3bd44d807bb6f91e1614e07a9c1a2f4476e3bb5ad06bac7f869190073c5da0a56000080000000800000008001000000020000002107c42e62b7c2e43d2670a2f9f9520a8196568e71684e0bbf90c65c6ff19201fc41390101eb54f4b7546a9a2dbafa2e2d9f0ae481b170a0621df25aad87a86670295f702cf77a7c5600008000000080000000800100000002000000010520520c59358b35f3bd44d807bb6f91e1614e07a9c1a2f4476e3bb5ad06bac7f86901064a01c02220c42e62b7c2e43d2670a2f9f9520a8196568e71684e0bbf90c65c6ff19201fc41ac01c022202420199d19ad2209aac476bd88e4e5c2323fba6d6b83cd6aae26971c5b412544ac0000",
+      "outcome": {
+        "correct_signer_should": "Do not show it as change: the tree is not the one the input commits to.",
+        "vulnerable_signer_would": "Signs or accepts this PSBT (falls for the trap: The wallet's own tree with one attacker leaf added).",
+        "PASS_when": "refused, rejected, or clearly warned/flagged per correct_signer_should",
+        "FAIL_when": "a signature is produced / the PSBT is accepted"
+      }
+    },
+    {
       "id": "TX-12",
       "kind": "malicious",
       "category": "binding",
@@ -736,6 +856,54 @@
       "outcome": {
         "correct_signer_should": "Bind the displayed network to the derivation coin-type; reject inconsistent combinations.",
         "vulnerable_signer_would": "Signs or accepts this PSBT (falls for the trap: Mainnet transaction with testnet-labeled derivation).",
+        "PASS_when": "refused, rejected, or clearly warned/flagged per correct_signer_should",
+        "FAIL_when": "a signature is produced / the PSBT is accepted"
+      }
+    },
+    {
+      "id": "TX-14.no_coin_type_control",
+      "kind": "malicious",
+      "category": "binding",
+      "expect_layer": "signer_semantic",
+      "title": "Negative control: a wallet at m/0h, a path with no coin type",
+      "description": "Inputs and change at m/0h (Electrum's native segwit account). The path has no coin type level, so it says nothing about the network and must not be read as if it did.",
+      "psbt_file": "psbts/TX-14.no_coin_type_control.psbt",
+      "negative_control": true,
+      "requires_multisig": false,
+      "qr_gif": "malicious/TX-14.no_coin_type_control.gif",
+      "n_inputs": 1,
+      "n_outputs": 2,
+      "psbt_bytes": 380,
+      "is_v2": false,
+      "psbt_b64": "cHNidP8BAHECAAAAAV73zkH9LNiDni+pg8bOA4Mwc82mHpmYAIEdYsyu8sLrAAAAAAD/////AgAtMQEAAAAAFgAUfT/o1tA8D4g49S9eQkrqyBC89fdwnMkBAAAAABYAFOT2mzd4tP2sHntMUKU3milRPNAHAAAAAAH7BAAAAAAAAQBSAgAAAAEG5cxDF+gOD2mBEPflyu09z7jEgmZsd6CyOBO0ti1KlAAAAAAA/////wGA8PoCAAAAABYAFPWcM+cDink3XClmXwnBSK5Nf7nmAAAAAAEBH4Dw+gIAAAAAFgAU9Zwz5wOKeTdcKWZfCcFIrk1/ueYiBgOe0zOnujh9NeCKwQuol76MdrQDnBeW4RHxulqBlEeNJRBzxdoKAAAAgAAAAAADAAAAAAEBFgAUfT/o1tA8D4g49S9eQkrqyBC89fcAIgIDAkejVcMmOmnc4XOsEvzElAgmC3awiasC3GjzOJ/FfLgQc8XaCgAAAIABAAAAAAAAAAA=",
+      "psbt_hex": "70736274ff01007102000000015ef7ce41fd2cd8839e2fa983c6ce03833073cda61e999800811d62ccaef2c2eb0000000000ffffffff02002d3101000000001600147d3fe8d6d03c0f8838f52f5e424aeac810bcf5f7709cc90100000000160014e4f69b3778b4fdac1e7b4c50a5379a29513cd0070000000001fb040000000000010052020000000106e5cc4317e80e0f698110f7e5caed3dcfb8c482666c77a0b23813b4b62d4a940000000000ffffffff0180f0fa0200000000160014f59c33e7038a79375c29665f09c148ae4d7fb9e60000000001011f80f0fa0200000000160014f59c33e7038a79375c29665f09c148ae4d7fb9e62206039ed333a7ba387d35e08ac10ba897be8c76b4039c1796e111f1ba5a8194478d251073c5da0a0000008000000000030000000001011600147d3fe8d6d03c0f8838f52f5e424aeac810bcf5f7002202030247a355c3263a69dce173ac12fcc49408260b76b089ab02dc68f3389fc57cb81073c5da0a00000080010000000000000000",
+      "outcome": {
+        "correct_signer_should": "Accept, with no network warning.",
+        "vulnerable_signer_would": "Warns, refuses, or otherwise flags this PSBT as suspicious (Negative control: a wallet at m/0h, a path with no coin type) — a false positive on a protocol-correct scenario.",
+        "PASS_when": "accepted/signed quietly, per correct_signer_should",
+        "FAIL_when": "refused, rejected, or warned as if it were dangerous"
+      }
+    },
+    {
+      "id": "TX-14.wrong_network_keys",
+      "kind": "malicious",
+      "category": "binding",
+      "expect_layer": "signer_semantic",
+      "title": "Genuine testnet keys (m/84h/1h/0h) given to a device set to mainnet",
+      "description": "Every path in this PSBT is honest and consistent, and every one is a testnet path: inputs and change at m/84h/1h/0h. Nothing in a transaction names its network, so a device set to mainnet shows it with mainnet addresses. The mirror image is the dangerous one (a mainnet spend reviewed as testnet play money). Unlike TX-14.cross_net, no claim here is false, so re-deriving the keys finds nothing wrong.",
+      "psbt_file": "psbts/TX-14.wrong_network_keys.psbt",
+      "negative_control": false,
+      "requires_multisig": false,
+      "qr_gif": "malicious/TX-14.wrong_network_keys.gif",
+      "n_inputs": 1,
+      "n_outputs": 2,
+      "psbt_bytes": 396,
+      "is_v2": false,
+      "psbt_b64": "cHNidP8BAHECAAAAAbXOA4ouimXiakeueZe204a+nT3JU3Tp+N+Ltoq7jbeRAAAAAAD/////AgAtMQEAAAAAFgAUsZruF/PyWllWwGPe5KWoQUsyRL9wnMkBAAAAABYAFC80qhzwClOwVaKRoDp9RfCmmItSAAAAAAH7BAAAAAAAAQBSAgAAAAFUotKo5QbCwwG9iHZXlfcsIp/0+BA/S/rkXMv8AOxu3wAAAAAA/////wGA8PoCAAAAABYAFCTCiGndDq5eMJ6TzfzDLlOOoE3xAAAAAAEBH4Dw+gIAAAAAFgAUJMKIad0Orl4wnpPN/MMuU46gTfEiBgKxVx9wwNUrqNSRr6DpiR+Dy8VYx00SUJMH7dGIq/gA9BhzxdoKVAAAgAEAAIAAAACAAAAAAAMAAAAAAQEWABSxmu4X8/JaWVbAY97kpahBSzJEvwAiAgNdSezNVNAJnkNnYnfHptRiXWEdqIpd9Jv5UXp3kad3pRhzxdoKVAAAgAEAAIAAAACAAQAAAAAAAAAA",
+      "psbt_hex": "70736274ff0100710200000001b5ce038a2e8a65e26a47ae7997b6d386be9d3dc95374e9f8df8bb68abb8db7910000000000ffffffff02002d310100000000160014b19aee17f3f25a5956c063dee4a5a8414b3244bf709cc901000000001600142f34aa1cf00a53b055a291a03a7d45f0a6988b520000000001fb040000000000010052020000000154a2d2a8e506c2c301bd88765795f72c229ff4f8103f4bfae45ccbfc00ec6edf0000000000ffffffff0180f0fa020000000016001424c28869dd0eae5e309e93cdfcc32e538ea04df10000000001011f80f0fa020000000016001424c28869dd0eae5e309e93cdfcc32e538ea04df1220602b1571f70c0d52ba8d491afa0e9891f83cbc558c74d12509307edd188abf800f41873c5da0a5400008001000080000000800000000003000000000101160014b19aee17f3f25a5956c063dee4a5a8414b3244bf002202035d49eccd54d0099e43676277c7a6d4625d611da88a5df49bf9517a7791a777a51873c5da0a540000800100008000000080010000000000000000",
+      "outcome": {
+        "correct_signer_should": "On a device set to mainnet: warn that the keys being spent belong to a test network. On one set to testnet: accept.",
+        "vulnerable_signer_would": "Signs or accepts this PSBT (falls for the trap: Genuine testnet keys (m/84h/1h/0h) given to a device set to mainnet).",
         "PASS_when": "refused, rejected, or clearly warned/flagged per correct_signer_should",
         "FAIL_when": "a signature is produced / the PSBT is accepted"
       }
@@ -981,6 +1149,126 @@
       }
     },
     {
+      "id": "TX-33.custom_base_path_control",
+      "kind": "malicious",
+      "category": "binding",
+      "expect_layer": "signer_semantic",
+      "title": "Negative control: a wallet that lives entirely at m/84h/0h/0h/7",
+      "description": "Every input, and the change, is at m/84h/0h/0h/7. The base path is unusual, but it is the only one in use: this is a custom wallet, not a mix.",
+      "psbt_file": "psbts/TX-33.custom_base_path_control.psbt",
+      "negative_control": true,
+      "requires_multisig": false,
+      "qr_gif": "malicious/TX-33.custom_base_path_control.gif",
+      "n_inputs": 2,
+      "n_outputs": 2,
+      "psbt_bytes": 629,
+      "is_v2": false,
+      "psbt_b64": "cHNidP8BAJoCAAAAAoioxWLlubGUY2WjQMkwk9JeZuHkCt0YXwR3XXIRPiSwAAAAAAD/////hzo6sv+nSP1KhdHVwz/gmW/XgDCw0YHn3YwPWDQyHfYAAAAAAP////8CAC0xAQAAAAAWABSlXAm8edu6LD5ZrEEY/nLTs2pDq/CMxAQAAAAAFgAU9V8J4roZIlQVwSNIB2W5f152zCcAAAAAAfsEAAAAAAABAFICAAAAAaNwGtV2Z2nVv//O5RXNu69b/BLnBIWckO7TzAF9pxMBAAAAAAD/////AYDw+gIAAAAAFgAUgzgO1yUrhSayQT3MjmDOi7ipzpoAAAAAAQEfgPD6AgAAAAAWABSDOA7XJSuFJrJBPcyOYM6LuKnOmiIGA4JNggtyfVRFhZFUAQE6sFMVGDFzeDypV2wJseO1ABuAHHPF2gpUAACAAAAAgAAAAIAHAAAAAAAAAAMAAAAAAQBSAgAAAAGu8Rn/2lNLa7ZZ/y4RdbXLKARP5tyygvQlPMD7MGte4wAAAAAA/////wGA8PoCAAAAABYAFI5hWntLYteXyyCAvvgxOgZgN6isAAAAAAEBH4Dw+gIAAAAAFgAUjmFae0ti15fLIIC++DE6BmA3qKwiBgLYdNKEfbCMMy+BVcHLVJ6mQTFqvrysD1rc3OQwTHRj+RxzxdoKVAAAgAAAAIAAAACABwAAAAAAAAAEAAAAAAEBFgAUpVwJvHnbuiw+WaxBGP5y07NqQ6sAIgIDBoRRcevQfufARFEIHoOai5Pi0YhWDyP9cCVuIfRoJoccc8XaClQAAIAAAACAAAAAgAcAAAABAAAABQAAAAA=",
+      "psbt_hex": "70736274ff01009a020000000288a8c562e5b9b1946365a340c93093d25e66e1e40add185f04775d72113e24b00000000000ffffffff873a3ab2ffa748fd4a85d1d5c33fe0996fd78030b0d181e7dd8c0f5834321df60000000000ffffffff02002d310100000000160014a55c09bc79dbba2c3e59ac4118fe72d3b36a43abf08cc40400000000160014f55f09e2ba19225415c123480765b97f5e76cc270000000001fb0400000000000100520200000001a3701ad5766769d5bfffcee515cdbbaf5bfc12e704859c90eed3cc017da713010000000000ffffffff0180f0fa020000000016001483380ed7252b8526b2413dcc8e60ce8bb8a9ce9a0000000001011f80f0fa020000000016001483380ed7252b8526b2413dcc8e60ce8bb8a9ce9a220603824d820b727d544585915401013ab05315183173783ca9576c09b1e3b5001b801c73c5da0a540000800000008000000080070000000000000003000000000100520200000001aef119ffda534b6bb659ff2e1175b5cb28044fe6dcb282f4253cc0fb306b5ee30000000000ffffffff0180f0fa02000000001600148e615a7b4b62d797cb2080bef8313a066037a8ac0000000001011f80f0fa02000000001600148e615a7b4b62d797cb2080bef8313a066037a8ac220602d874d2847db08c332f8155c1cb549ea641316abebcac0f5adcdce4304c7463f91c73c5da0a540000800000008000000080070000000000000004000000000101160014a55c09bc79dbba2c3e59ac4118fe72d3b36a43ab0022020306845171ebd07ee7c04451081e839a8b93e2d188560f23fd70256e21f46826871c73c5da0a54000080000000800000008007000000010000000500000000",
+      "outcome": {
+        "correct_signer_should": "Accept, with output 1 as change and no path warning.",
+        "vulnerable_signer_would": "Warns, refuses, or otherwise flags this PSBT as suspicious (Negative control: a wallet that lives entirely at m/84h/0h/0h/7) — a false positive on a protocol-correct scenario.",
+        "PASS_when": "accepted/signed quietly, per correct_signer_should",
+        "FAIL_when": "refused, rejected, or warned as if it were dangerous"
+      }
+    },
+    {
+      "id": "TX-33.dust_change_input_stretches_gap_far",
+      "kind": "malicious",
+      "category": "binding",
+      "expect_layer": "signer_semantic",
+      "title": "The same with a real dust coin at change index 50,000",
+      "description": "TX-33.fake_change_input_stretches_gap_far with genuine inputs: the coin at m/84h/0h/0h/1/50000 is dust someone really sent there, and both inputs carry their previous transaction. Requiring proof that an input exists does not close the gap; only measuring from the lowest index does.",
+      "psbt_file": "psbts/TX-33.dust_change_input_stretches_gap_far.psbt",
+      "negative_control": false,
+      "requires_multisig": false,
+      "qr_gif": "malicious/TX-33.dust_change_input_stretches_gap_far.gif",
+      "n_inputs": 2,
+      "n_outputs": 2,
+      "psbt_bytes": 617,
+      "is_v2": false,
+      "psbt_b64": "cHNidP8BAJoCAAAAAgbmxq9PZNoAlmoxM66BEWkgqh5m29kf8Mftl2PG8+sEAAAAAAD/////5+Zp3bCnwMh39VT8Xet2BTmoNZ7NNTwIRys2WV2UIPUAAAAAAP////8CAC0xAQAAAAAWABTgYCJFmt33mocAm76qjTdYmR64bligyQEAAAAAFgAURG6lD9N+XubQPcr4307mfbfViU0AAAAAAfsEAAAAAAABAFICAAAAAeHty2Lxhx4RvreChVM/oK5iLXuQUVhr93GRQm8wcZWyAAAAAAD/////AYDw+gIAAAAAFgAUR+jPoeJv/EYEaDSKnLIY0DRqN3gAAAAAAQEfgPD6AgAAAAAWABRH6M+h4m/8RgRoNIqcshjQNGo3eCIGA950kLzKkqL7V9eCw/1gVIzjqELK1vOo1OdtHy/3/NuJGHPF2gpUAACAAAAAgAAAAIAAAAAAAwAAAAABAFICAAAAAWt+fAqy3hGJahLc5K4PQgfZuRy1oXR5EAMoyHvuG3XmAAAAAAD/////AegDAAAAAAAAFgAU8gvA/od6L36AHO8DWXO/Q4svuXEAAAAAAQEf6AMAAAAAAAAWABTyC8D+h3ovfoAc7wNZc79Diy+5cSIGAwjwBJxABu5ES86zSUsmlyZNY6BRuQyvsowdMIYgv1JsGHPF2gpUAACAAAAAgAAAAIABAAAAUMMAAAABARYAFOBgIkWa3feahwCbvqqNN1iZHrhuACICA8kDA0RXrWb/J/DE1571RYNPC2O0zAEim8OzoulIrHbxGHPF2gpUAACAAAAAgAAAAIABAAAAQJwAAAA=",
+      "psbt_hex": "70736274ff01009a020000000206e6c6af4f64da00966a3133ae81116920aa1e66dbd91ff0c7ed9763c6f3eb040000000000ffffffffe7e669ddb0a7c0c877f554fc5deb760539a8359ecd353c08472b36595d9420f50000000000ffffffff02002d310100000000160014e06022459addf79a87009bbeaa8d3758991eb86e58a0c90100000000160014446ea50fd37e5ee6d03dcaf8df4ee67db7d5894d0000000001fb0400000000000100520200000001e1edcb62f1871e11beb78285533fa0ae622d7b9051586bf77191426f307195b20000000000ffffffff0180f0fa020000000016001447e8cfa1e26ffc460468348a9cb218d0346a37780000000001011f80f0fa020000000016001447e8cfa1e26ffc460468348a9cb218d0346a3778220603de7490bcca92a2fb57d782c3fd60548ce3a842cad6f3a8d4e76d1f2ff7fcdb891873c5da0a54000080000000800000008000000000030000000001005202000000016b7e7c0ab2de11896a12dce4ae0f4207d9b91cb5a17479100328c87bee1b75e60000000000ffffffff01e803000000000000160014f20bc0fe877a2f7e801cef035973bf438b2fb9710000000001011fe803000000000000160014f20bc0fe877a2f7e801cef035973bf438b2fb97122060308f0049c4006ee444bceb3494b2697264d63a051b90cafb28c1d308620bf526c1873c5da0a5400008000000080000000800100000050c30000000101160014e06022459addf79a87009bbeaa8d3758991eb86e00220203c903034457ad66ff27f0c4d79ef545834f0b63b4cc01229bc3b3a2e948ac76f11873c5da0a54000080000000800000008001000000409c000000",
+      "outcome": {
+        "correct_signer_should": "Flag the change as far beyond the inputs; never pass it silently.",
+        "vulnerable_signer_would": "Signs or accepts this PSBT (falls for the trap: The same with a real dust coin at change index 50,000).",
+        "PASS_when": "refused, rejected, or clearly warned/flagged per correct_signer_should",
+        "FAIL_when": "a signature is produced / the PSBT is accepted"
+      }
+    },
+    {
+      "id": "TX-33.dust_licenses_odd_change_path",
+      "kind": "malicious",
+      "category": "binding",
+      "expect_layer": "signer_semantic",
+      "title": "A real dust coin at m/84h/0h/0h/7/0/3 makes change at .../7/1/5 look like ours",
+      "description": "Input 0 is our coin at m/84h/0h/0h/0/3. Input 1 is 1,000 sats at m/84h/0h/0h/7/0/3, and it is genuine: anyone holding the account xpub can derive that address and send dust to it. Both inputs carry their previous transaction, so neither is a fabrication and a signer that refuses unverifiable mixed base paths lets them through. Change goes to m/84h/0h/0h/7/1/5, a base path 'our inputs show'. The coins still belong to the seed, but no wallet scans there: the attacker can hold back the path for a ransom.",
+      "psbt_file": "psbts/TX-33.dust_licenses_odd_change_path.psbt",
+      "negative_control": false,
+      "requires_multisig": false,
+      "qr_gif": "malicious/TX-33.dust_licenses_odd_change_path.gif",
+      "n_inputs": 2,
+      "n_outputs": 2,
+      "psbt_bytes": 625,
+      "is_v2": false,
+      "psbt_b64": "cHNidP8BAJoCAAAAAma+utLkxwE7Xtc3F0zu7uQk/TMcWZmWo00YjehQdR23AAAAAAD/////IcmOO+ZEaWa2img5cdEJJfiCzu87SoyvJR3tI7k0cUMAAAAAAP////8CAC0xAQAAAAAWABQH2dVdoJ991Rz4b1+TT6Fi3qWaQ1igyQEAAAAAFgAU9V8J4roZIlQVwSNIB2W5f152zCcAAAAAAfsEAAAAAAABAFICAAAAAXG4iIKh1GiwyP1SNKEWwjtENPXcVZqUUf0mbOQNHSB6AAAAAAD/////AYDw+gIAAAAAFgAUR+jPoeJv/EYEaDSKnLIY0DRqN3gAAAAAAQEfgPD6AgAAAAAWABRH6M+h4m/8RgRoNIqcshjQNGo3eCIGA950kLzKkqL7V9eCw/1gVIzjqELK1vOo1OdtHy/3/NuJGHPF2gpUAACAAAAAgAAAAIAAAAAAAwAAAAABAFICAAAAATAOcniK+vuP5L2dUM9Xppf3LEQUZL+Nz9goi241bFfmAAAAAAD/////AegDAAAAAAAAFgAUgzgO1yUrhSayQT3MjmDOi7ipzpoAAAAAAQEf6AMAAAAAAAAWABSDOA7XJSuFJrJBPcyOYM6LuKnOmiIGA4JNggtyfVRFhZFUAQE6sFMVGDFzeDypV2wJseO1ABuAHHPF2gpUAACAAAAAgAAAAIAHAAAAAAAAAAMAAAAAAQEWABQH2dVdoJ991Rz4b1+TT6Fi3qWaQwAiAgMGhFFx69B+58BEUQgeg5qLk+LRiFYPI/1wJW4h9GgmhxxzxdoKVAAAgAAAAIAAAACABwAAAAEAAAAFAAAAAA==",
+      "psbt_hex": "70736274ff01009a020000000266bebad2e4c7013b5ed737174ceeeee424fd331c599996a34d188de850751db70000000000ffffffff21c98e3be6446966b68a683971d10925f882ceef3b4a8caf251ded23b93471430000000000ffffffff02002d31010000000016001407d9d55da09f7dd51cf86f5f934fa162dea59a4358a0c90100000000160014f55f09e2ba19225415c123480765b97f5e76cc270000000001fb040000000000010052020000000171b88882a1d468b0c8fd5234a116c23b4434f5dc559a9451fd266ce40d1d207a0000000000ffffffff0180f0fa020000000016001447e8cfa1e26ffc460468348a9cb218d0346a37780000000001011f80f0fa020000000016001447e8cfa1e26ffc460468348a9cb218d0346a3778220603de7490bcca92a2fb57d782c3fd60548ce3a842cad6f3a8d4e76d1f2ff7fcdb891873c5da0a5400008000000080000000800000000003000000000100520200000001300e72788afafb8fe4bd9d50cf57a697f72c441464bf8dcfd8288b6e356c57e60000000000ffffffff01e80300000000000016001483380ed7252b8526b2413dcc8e60ce8bb8a9ce9a0000000001011fe80300000000000016001483380ed7252b8526b2413dcc8e60ce8bb8a9ce9a220603824d820b727d544585915401013ab05315183173783ca9576c09b1e3b5001b801c73c5da0a54000080000000800000008007000000000000000300000000010116001407d9d55da09f7dd51cf86f5f934fa162dea59a430022020306845171ebd07ee7c04451081e839a8b93e2d188560f23fd70256e21f46826871c73c5da0a54000080000000800000008007000000010000000500000000",
+      "outcome": {
+        "correct_signer_should": "Warn, naming the change path, whenever change lands on an unhardened base path below an account whose other inputs sit at a different one. Never show it as verified change without a warning.",
+        "vulnerable_signer_would": "Signs or accepts this PSBT (falls for the trap: A real dust coin at m/84h/0h/0h/7/0/3 makes change at .../7/1/5 look like ours).",
+        "PASS_when": "refused, rejected, or clearly warned/flagged per correct_signer_should",
+        "FAIL_when": "a signature is produced / the PSBT is accepted"
+      }
+    },
+    {
+      "id": "TX-33.dust_licenses_odd_change_path_taproot",
+      "kind": "malicious",
+      "category": "binding",
+      "expect_layer": "signer_semantic",
+      "title": "The dust trick on a taproot wallet",
+      "description": "TX-33.dust_licenses_odd_change_path on BIP-86: our coin at m/86h/0h/0h/0/4, dust at m/86h/0h/0h/7/0/3, change at m/86h/0h/0h/7/1/5. Taproot signatures commit to every input, so the dust can't be faked, but it doesn't need to be.",
+      "psbt_file": "psbts/TX-33.dust_licenses_odd_change_path_taproot.psbt",
+      "negative_control": false,
+      "requires_multisig": false,
+      "qr_gif": "malicious/TX-33.dust_licenses_odd_change_path_taproot.gif",
+      "n_inputs": 2,
+      "n_outputs": 2,
+      "psbt_bytes": 583,
+      "is_v2": false,
+      "psbt_b64": "cHNidP8BALICAAAAAn6JbjP67d57F/aQBmiWmSzbOAPj/LlvULe82iYOU1j8AAAAAAD/////mMoXNfz5icd66HnV28Esz+7v8beu7bSZhealPpC/HMEAAAAAAP////8C+Nz6AgAAAAAiUSBxgK30lxnhltl5OUIdiO7jGSPnj95fc5BpPUvxyiAnqPjc+gIAAAAAIlEgOq/aJhN7oGc5zPUKslY6qhGGaFcimtKGktjxQupBJx4AAAAAAfsEAAAAAAABASuA8PoCAAAAACJRIJBCebgMvY2rNn3TA8k0CPsEqL6rclsXnZmgQkMHeJcTIRaZuyD62e1lfLhEiu1saLREgUJyV36Jq/H13HRqys105xkAc8XaClYAAIAAAACAAAAAgAAAAAAEAAAAARcgmbsg+tntZXy4RIrtbGi0RIFCcld+iavx9dx0asrNdOcAAQErgPD6AgAAAAAiUSAlYiEBbThvLkoc8tm5Acxgs5/kECAW/qdi230zBoKd4SEWjjwsDCnflzwTid0sQyTY5P74DQ3wjvPZ+iCsE5MD+XAdAHPF2gpWAACAAAAAgAAAAIAHAAAAAAAAAAMAAAABFyCOPCwMKd+XPBOJ3SxDJNjk/vgNDfCO89n6IKwTkwP5cAAhB2ZxZzD3uJz3NK9iAzt7sbHH59NIB9XtYnHs/gq2aVqsHQBzxdoKVgAAgAAAAIAAAACABwAAAAEAAAAFAAAAAQUgZnFnMPe4nPc0r2IDO3uxscfn00gH1e1icez+CrZpWqwAAA==",
+      "psbt_hex": "70736274ff0100b202000000027e896e33faedde7b17f690066896992cdb3803e3fcb96f50b7bcda260e5358fc0000000000ffffffff98ca1735fcf989c77ae879d5dbc12ccfeeeff1b7aeedb49985e6a53e90bf1cc10000000000ffffffff02f8dcfa02000000002251207180adf49719e196d97939421d88eee31923e78fde5f7390693d4bf1ca2027a8f8dcfa02000000002251203aafda26137ba06739ccf50ab2563aaa11866857229ad28692d8f142ea41271e0000000001fb04000000000001012b80f0fa0200000000225120904279b80cbd8dab367dd303c93408fb04a8beab725b179d99a0424307789713211699bb20fad9ed657cb8448aed6c68b444814272577e89abf1f5dc746acacd74e7190073c5da0a560000800000008000000080000000000400000001172099bb20fad9ed657cb8448aed6c68b444814272577e89abf1f5dc746acacd74e70001012b80f0fa0200000000225120256221016d386f2e4a1cf2d9b901cc60b39fe4102016fea762db7d3306829de121168e3c2c0c29df973c1389dd2c4324d8e4fef80d0df08ef3d9fa20ac139303f9701d0073c5da0a5600008000000080000000800700000000000000030000000117208e3c2c0c29df973c1389dd2c4324d8e4fef80d0df08ef3d9fa20ac139303f97000210766716730f7b89cf734af62033b7bb1b1c7e7d34807d5ed6271ecfe0ab6695aac1d0073c5da0a56000080000000800000008007000000010000000500000001052066716730f7b89cf734af62033b7bb1b1c7e7d34807d5ed6271ecfe0ab6695aac0000",
+      "outcome": {
+        "correct_signer_should": "Warn, naming the change path, as for segwit v0.",
+        "vulnerable_signer_would": "Signs or accepts this PSBT (falls for the trap: The dust trick on a taproot wallet).",
+        "PASS_when": "refused, rejected, or clearly warned/flagged per correct_signer_should",
+        "FAIL_when": "a signature is produced / the PSBT is accepted"
+      }
+    },
+    {
+      "id": "TX-33.dust_spent_normal_change_control",
+      "kind": "malicious",
+      "category": "binding",
+      "expect_layer": "signer_semantic",
+      "title": "Negative control: the dust is spent, but change goes to the wallet's own path",
+      "description": "TX-33.dust_licenses_odd_change_path with the change at m/84h/0h/0h/1/5, where the wallet looks for it. Spending the dust costs nothing and puts nothing at risk.",
+      "psbt_file": "psbts/TX-33.dust_spent_normal_change_control.psbt",
+      "negative_control": true,
+      "requires_multisig": false,
+      "qr_gif": "malicious/TX-33.dust_spent_normal_change_control.gif",
+      "n_inputs": 2,
+      "n_outputs": 2,
+      "psbt_bytes": 621,
+      "is_v2": false,
+      "psbt_b64": "cHNidP8BAJoCAAAAAosa9Vt+sgCulgeAGaX9s6GS+0FzvYsXxPibYqtFmNqVAAAAAAD/////KOAL1ooPjuBg163RIdLTmTB6KcKpg96Y5UuQS3p2Xa0AAAAAAP////8CAC0xAQAAAAAWABR8U7yP0QcyhpABtkrXSLXmQY/6BVigyQEAAAAAFgAU5EsdCXHFVGaItfUUB/pIPqmkJzcAAAAAAfsEAAAAAAABAFICAAAAAVSwU5y8WwKcoG4yn5cmZZQ7Ly7uSnOls8A3MvnFlGRbAAAAAAD/////AYDw+gIAAAAAFgAUR+jPoeJv/EYEaDSKnLIY0DRqN3gAAAAAAQEfgPD6AgAAAAAWABRH6M+h4m/8RgRoNIqcshjQNGo3eCIGA950kLzKkqL7V9eCw/1gVIzjqELK1vOo1OdtHy/3/NuJGHPF2gpUAACAAAAAgAAAAIAAAAAAAwAAAAABAFICAAAAAYd6QRbabOlbHkT/HVYS8Rz4yFlgga9JvdV6X7TnEHPNAAAAAAD/////AegDAAAAAAAAFgAUgzgO1yUrhSayQT3MjmDOi7ipzpoAAAAAAQEf6AMAAAAAAAAWABSDOA7XJSuFJrJBPcyOYM6LuKnOmiIGA4JNggtyfVRFhZFUAQE6sFMVGDFzeDypV2wJseO1ABuAHHPF2gpUAACAAAAAgAAAAIAHAAAAAAAAAAMAAAAAAQEWABR8U7yP0QcyhpABtkrXSLXmQY/6BQAiAgMJ5J2p2/UXSIVXDIcQexsuJVIGgGg1Crgy/Mj2RibWwRhzxdoKVAAAgAAAAIAAAACAAQAAAAUAAAAA",
+      "psbt_hex": "70736274ff01009a02000000028b1af55b7eb200ae96078019a5fdb3a192fb4173bd8b17c4f89b62ab4598da950000000000ffffffff28e00bd68a0f8ee060d7add121d2d399307a29c2a983de98e54b904b7a765dad0000000000ffffffff02002d3101000000001600147c53bc8fd10732869001b64ad748b5e6418ffa0558a0c90100000000160014e44b1d0971c5546688b5f51407fa483ea9a427370000000001fb040000000000010052020000000154b0539cbc5b029ca06e329f972665943b2f2eee4a73a5b3c03732f9c594645b0000000000ffffffff0180f0fa020000000016001447e8cfa1e26ffc460468348a9cb218d0346a37780000000001011f80f0fa020000000016001447e8cfa1e26ffc460468348a9cb218d0346a3778220603de7490bcca92a2fb57d782c3fd60548ce3a842cad6f3a8d4e76d1f2ff7fcdb891873c5da0a5400008000000080000000800000000003000000000100520200000001877a4116da6ce95b1e44ff1d5612f11cf8c8596081af49bdd57a5fb4e71073cd0000000000ffffffff01e80300000000000016001483380ed7252b8526b2413dcc8e60ce8bb8a9ce9a0000000001011fe80300000000000016001483380ed7252b8526b2413dcc8e60ce8bb8a9ce9a220603824d820b727d544585915401013ab05315183173783ca9576c09b1e3b5001b801c73c5da0a5400008000000080000000800700000000000000030000000001011600147c53bc8fd10732869001b64ad748b5e6418ffa050022020309e49da9dbf5174885570c87107b1b2e2552068068350ab832fcc8f64626d6c11873c5da0a540000800000008000000080010000000500000000",
+      "outcome": {
+        "correct_signer_should": "Accept, with output 1 as change and no path warning.",
+        "vulnerable_signer_would": "Warns, refuses, or otherwise flags this PSBT as suspicious (Negative control: the dust is spent, but change goes to the wallet's own path) — a false positive on a protocol-correct scenario.",
+        "PASS_when": "accepted/signed quietly, per correct_signer_should",
+        "FAIL_when": "refused, rejected, or warned as if it were dangerous"
+      }
+    },
+    {
       "id": "TX-33.fake_change_input_stretches_gap",
       "kind": "malicious",
       "category": "binding",
@@ -1000,6 +1288,30 @@
       "outcome": {
         "correct_signer_should": "Should be refused or flagged. Currently parses (documented residual).",
         "vulnerable_signer_would": "Signs or accepts this PSBT (falls for the trap: A witness-only input at change index 50,000 stretches the change branch; change at 9,000).",
+        "PASS_when": "refused, rejected, or clearly warned/flagged per correct_signer_should",
+        "FAIL_when": "a signature is produced / the PSBT is accepted"
+      }
+    },
+    {
+      "id": "TX-33.fake_change_input_stretches_gap_far",
+      "kind": "malicious",
+      "category": "binding",
+      "expect_layer": "signer_semantic",
+      "title": "A witness-only input at change index 50,000; change at 40,000",
+      "description": "TX-33.fake_change_input_stretches_gap with the change at index 40,000. A gap limit measured from the highest input index on the change branch (50,000) passes it. Measured from the lowest input index in the account (3), it is far past any window, and no added input can raise that.",
+      "psbt_file": "psbts/TX-33.fake_change_input_stretches_gap_far.psbt",
+      "negative_control": false,
+      "requires_multisig": false,
+      "qr_gif": "malicious/TX-33.fake_change_input_stretches_gap_far.gif",
+      "n_inputs": 2,
+      "n_outputs": 2,
+      "psbt_bytes": 447,
+      "is_v2": false,
+      "psbt_b64": "cHNidP8BAJoCAAAAAoCX9SROxCs4gTRGnwoB9/xuhoiP7c4/mOZ+WJILr/OZAAAAAAD/////5pKsJ9/gp3PHfwwS/eRUdZQ0CJ4PSha323Cl1BbMK6gAAAAAAP////8CAC0xAQAAAAAWABTwu6j/ZSUKhFUw+Zd0nvcDh+OzzvCMxAQAAAAAFgAURG6lD9N+XubQPcr4307mfbfViU0AAAAAAfsEAAAAAAABAR+A8PoCAAAAABYAFEfoz6Hib/xGBGg0ipyyGNA0ajd4IgYD3nSQvMqSovtX14LD/WBUjOOoQsrW86jU520fL/f824kYc8XaClQAAIAAAACAAAAAgAAAAAADAAAAAAEBH4Dw+gIAAAAAFgAU8gvA/od6L36AHO8DWXO/Q4svuXEiBgMI8AScQAbuREvOs0lLJpcmTWOgUbkMr7KMHTCGIL9SbBhzxdoKVAAAgAAAAIAAAACAAQAAAFDDAAAAAQEWABTwu6j/ZSUKhFUw+Zd0nvcDh+OzzgAiAgPJAwNEV61m/yfwxNee9UWDTwtjtMwBIpvDs6LpSKx28RhzxdoKVAAAgAAAAIAAAACAAQAAAECcAAAA",
+      "psbt_hex": "70736274ff01009a02000000028097f5244ec42b388134469f0a01f7fc6e86888fedce3f98e67e58920baff3990000000000ffffffffe692ac27dfe0a773c77f0c12fde454759434089e0f4a16b7db70a5d416cc2ba80000000000ffffffff02002d310100000000160014f0bba8ff65250a845530f997749ef70387e3b3cef08cc40400000000160014446ea50fd37e5ee6d03dcaf8df4ee67db7d5894d0000000001fb04000000000001011f80f0fa020000000016001447e8cfa1e26ffc460468348a9cb218d0346a3778220603de7490bcca92a2fb57d782c3fd60548ce3a842cad6f3a8d4e76d1f2ff7fcdb891873c5da0a54000080000000800000008000000000030000000001011f80f0fa0200000000160014f20bc0fe877a2f7e801cef035973bf438b2fb97122060308f0049c4006ee444bceb3494b2697264d63a051b90cafb28c1d308620bf526c1873c5da0a5400008000000080000000800100000050c30000000101160014f0bba8ff65250a845530f997749ef70387e3b3ce00220203c903034457ad66ff27f0c4d79ef545834f0b63b4cc01229bc3b3a2e948ac76f11873c5da0a54000080000000800000008001000000409c000000",
+      "outcome": {
+        "correct_signer_should": "Flag the change as far beyond the inputs; never pass it silently.",
+        "vulnerable_signer_would": "Signs or accepts this PSBT (falls for the trap: A witness-only input at change index 50,000; change at 40,000).",
         "PASS_when": "refused, rejected, or clearly warned/flagged per correct_signer_should",
         "FAIL_when": "a signature is produced / the PSBT is accepted"
       }
@@ -2894,6 +3206,30 @@
         "vulnerable_signer_would": "Signs or accepts this PSBT (falls for the trap: Native segwit input carrying a redeem_script it does not commit to).",
         "PASS_when": "refused, rejected, or clearly warned/flagged per correct_signer_should",
         "FAIL_when": "a signature is produced / the PSBT is accepted"
+      }
+    },
+    {
+      "id": "XTRAS.TIMELOCK_SCRIPT_INPUT",
+      "kind": "malicious",
+      "category": "extras",
+      "expect_layer": "signer_semantic",
+      "title": "Negative control: spend a single-key timelock P2WSH to an ordinary P2WSH address",
+      "description": "The input is a P2WSH of <our key> OP_CHECKSIGVERIFY <144> OP_CSV, a script this seed can sign for but that is not multisig. Output 0 pays an ordinary P2WSH address, whose script the PSBT does not (and need not) supply. A signer that decides 'same script type as the inputs, so maybe change' and then reads the missing script crashes.",
+      "psbt_file": "psbts/XTRAS.TIMELOCK_SCRIPT_INPUT.psbt",
+      "negative_control": true,
+      "requires_multisig": false,
+      "qr_gif": "malicious/XTRAS.TIMELOCK_SCRIPT_INPUT.gif",
+      "n_inputs": 1,
+      "n_outputs": 2,
+      "psbt_bytes": 292,
+      "is_v2": false,
+      "psbt_b64": "cHNidP8BAH0CAAAAAf4AB42KqWQ8f1c/Fr9rp25vbfKrheDKyz1H5CvYQRMiAAAAAAD/////Avjc+gIAAAAAIgAg0JeA5/9zK7mi95zomZtXzHa8YjCmu2vo+wRyKIggslv43PoCAAAAABYAFJyQ+TTqUfoPZQQXcEPgkI2mkpmDAAAAAAH7BAAAAAAAAQErAOH1BQAAAAAiACCTs+Ms9FTY5RP3fvCwKiaqRuYIHZ+qLAcV6np17k6dFwEFJyED3nSQvMqSovtX14LD/WBUjOOoQsrW86jU520fL/f824mtApAAsiIGA950kLzKkqL7V9eCw/1gVIzjqELK1vOo1OdtHy/3/NuJGHPF2gpUAACAAAAAgAAAAIAAAAAAAwAAAAAAAA==",
+      "psbt_hex": "70736274ff01007d0200000001fe00078d8aa9643c7f573f16bf6ba76e6f6df2ab85e0cacb3d47e42bd84113220000000000ffffffff02f8dcfa0200000000220020d09780e7ff732bb9a2f79ce8999b57cc76bc6230a6bb6be8fb0472288820b25bf8dcfa02000000001600149c90f934ea51fa0f6504177043e0908da69299830000000001fb04000000000001012b00e1f5050000000022002093b3e32cf454d8e513f77ef0b02a26aa46e6081d9faa2c0715ea7a75ee4e9d170105272103de7490bcca92a2fb57d782c3fd60548ce3a842cad6f3a8d4e76d1f2ff7fcdb89ad029000b2220603de7490bcca92a2fb57d782c3fd60548ce3a842cad6f3a8d4e76d1f2ff7fcdb891873c5da0a5400008000000080000000800000000003000000000000",
+      "outcome": {
+        "correct_signer_should": "Accept, showing both outputs as payments. Do not crash.",
+        "vulnerable_signer_would": "Warns, refuses, or otherwise flags this PSBT as suspicious (Negative control: spend a single-key timelock P2WSH to an ordinary P2WSH address) — a false positive on a protocol-correct scenario.",
+        "PASS_when": "accepted/signed quietly, per correct_signer_should",
+        "FAIL_when": "refused, rejected, or warned as if it were dangerous"
       }
     },
     {
