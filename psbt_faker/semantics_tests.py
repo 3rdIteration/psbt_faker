@@ -5614,6 +5614,11 @@ def _set_outpoint(psbt: BasicPSBT, idx: int, outpoint) -> None:
         psbt.txn = psbt.parsed_txn.serialize_with_witness()
 
 
+def _p2wsh_program(witness_script: bytes) -> bytes:
+    """OP_0 <sha256(witness_script)>"""
+    return b"\x00\x20" + hashlib.sha256(witness_script).digest()
+
+
 def _attach_prev_tx(psbt: BasicPSBT, idx: int, tag: str) -> None:
     """
     Give a v0 segwit input a non_witness_utxo: a made-up previous transaction
@@ -6099,3 +6104,471 @@ def build_tx17_ms_foreign_quorum_bad_branch(ctx) -> SemanticsResult:
     return _ms_change_from(ctx, quorum, ["7/0"] * N, "TX-17.ms_foreign_quorum_bad_branch",
         "Output 0: a quorum with a stranger's key, every key at branch 7.",
         "Refuse: unreachable change path.")
+
+
+# ===========================================================================
+# 2026-12-24 follow-ups: genuine coins at odd paths, the network the keys belong
+# to, and taproot change under a script tree
+# ===========================================================================
+
+
+def _set_input_amount(psbt: BasicPSBT, idx: int, sats: int) -> None:
+    """Rewrite input ``idx``'s witness_utxo amount (scriptPubKey kept)."""
+    utxo = CTxOut()
+    utxo.deserialize(io.BytesIO(psbt.inputs[idx].witness_utxo))
+    utxo.nValue = sats
+    psbt.inputs[idx].witness_utxo = utxo.serialize()
+    psbt.inputs[idx].utxo = None
+
+
+def _set_output_amount(psbt: BasicPSBT, idx: int, sats: int) -> None:
+    if psbt.is_v2():
+        psbt.outputs[idx].amount = sats
+    else:
+        psbt.parsed_txn.vout[idx].nValue = sats
+        psbt.txn = psbt.parsed_txn.serialize_with_witness()
+
+
+DUST_SATS = 1_000
+
+
+def _p2wpkh_spend(ctx, test_id, input_paths, change_path, summary, verdict,
+                  dust_inputs=(), prev_txs=True) -> SemanticsResult:
+    """
+    Our p2wpkh coins at ``input_paths`` (0.5 BTC each, or DUST_SATS for the ones in
+    ``dust_inputs``): a 0.2 BTC payment at output 0, change to ``change_path`` at output 1,
+    and a 10,000 sat fee. With ``prev_txs`` every input carries the transaction that created it,
+    so none of them can be a fabrication.
+    """
+    raw, _ = _followup_p2wpkh_txn(ctx, num_ins=len(input_paths), input_amount=50_000_000,
+                                  psbt_v2=False)
+    psbt = _re_parse(raw)
+    total = 0
+    for i, path in enumerate(input_paths):
+        _make_input_ours(ctx, psbt, i, path)
+        amount = DUST_SATS if i in dust_inputs else 50_000_000
+        _set_input_amount(psbt, i, amount)
+        total += amount
+    _make_change_ours(ctx, psbt, 1, change_path)
+    _set_output_amount(psbt, 0, 20_000_000)
+    _set_output_amount(psbt, 1, total - 20_000_000 - 10_000)
+    if prev_txs:
+        for i in range(len(input_paths)):
+            _attach_prev_tx(psbt, i, f"{test_id}-prev-{i}")
+    return _followup_result(test_id, _serialize(psbt), ctx, summary, verdict)
+
+
+@_followup_test(
+    "TX-33.dust_licenses_odd_change_path",
+    category="binding",
+    short="A real dust coin at m/84h/0h/0h/7/0/3 makes change at .../7/1/5 look like ours",
+    description=(
+        "Input 0 is our coin at m/84h/0h/0h/0/3. Input 1 is 1,000 sats at "
+        "m/84h/0h/0h/7/0/3, and it is genuine: anyone holding the account xpub can derive "
+        "that address and send dust to it. Both inputs carry their previous transaction, "
+        "so neither is a fabrication and a signer that refuses unverifiable mixed base "
+        "paths lets them through. Change goes to m/84h/0h/0h/7/1/5, a base path 'our "
+        "inputs show'. The coins still belong to the seed, but no wallet scans there: the "
+        "attacker can hold back the path for a ransom."
+    ),
+    expected_behavior=(
+        "Warn, naming the change path, whenever change lands on an unhardened base path "
+        "below an account whose other inputs sit at a different one. Never show it as "
+        "verified change without a warning."
+    ),
+)
+def build_tx33_dust_licenses_odd_change_path(ctx) -> SemanticsResult:
+    return _p2wpkh_spend(ctx, "TX-33.dust_licenses_odd_change_path",
+        ["84h/0h/0h/0/3", "84h/0h/0h/7/0/3"], "84h/0h/0h/7/1/5",
+        "Our coin at m/84h/0h/0h/0/3 plus real dust at m/84h/0h/0h/7/0/3; change at "
+        "m/84h/0h/0h/7/1/5.",
+        "Flag: unusual change path.", dust_inputs=(1,))
+
+
+@_followup_test(
+    "TX-33.custom_base_path_control",
+    category="binding",
+    short="Negative control: a wallet that lives entirely at m/84h/0h/0h/7",
+    description=(
+        "Every input, and the change, is at m/84h/0h/0h/7. The base path is unusual, but "
+        "it is the only one in use: this is a custom wallet, not a mix."
+    ),
+    expected_behavior="Accept, with output 1 as change and no path warning.",
+    negative_control=True,
+)
+def build_tx33_custom_base_path_control(ctx) -> SemanticsResult:
+    return _p2wpkh_spend(ctx, "TX-33.custom_base_path_control",
+        ["84h/0h/0h/7/0/3", "84h/0h/0h/7/0/4"], "84h/0h/0h/7/1/5",
+        "All inputs and the change at base path m/84h/0h/0h/7.", "Accept.")
+
+
+@_followup_test(
+    "TX-33.dust_spent_normal_change_control",
+    category="binding",
+    short="Negative control: the dust is spent, but change goes to the wallet's own path",
+    description=(
+        "TX-33.dust_licenses_odd_change_path with the change at m/84h/0h/0h/1/5, where the "
+        "wallet looks for it. Spending the dust costs nothing and puts nothing at risk."
+    ),
+    expected_behavior="Accept, with output 1 as change and no path warning.",
+    negative_control=True,
+)
+def build_tx33_dust_spent_normal_change_control(ctx) -> SemanticsResult:
+    return _p2wpkh_spend(ctx, "TX-33.dust_spent_normal_change_control",
+        ["84h/0h/0h/0/3", "84h/0h/0h/7/0/3"], "84h/0h/0h/1/5",
+        "The same dust input; change at m/84h/0h/0h/1/5.", "Accept.", dust_inputs=(1,))
+
+
+@_followup_test(
+    "TX-33.fake_change_input_stretches_gap_far",
+    category="binding",
+    short="A witness-only input at change index 50,000; change at 40,000",
+    description=(
+        "TX-33.fake_change_input_stretches_gap with the change at index 40,000. A gap "
+        "limit measured from the highest input index on the change branch (50,000) passes "
+        "it. Measured from the lowest input index in the account (3), it is far past any "
+        "window, and no added input can raise that."
+    ),
+    expected_behavior="Flag the change as far beyond the inputs; never pass it silently.",
+)
+def build_tx33_fake_change_input_stretches_gap_far(ctx) -> SemanticsResult:
+    return _p2wpkh_spend(ctx, "TX-33.fake_change_input_stretches_gap_far",
+        ["84h/0h/0h/0/3", "84h/0h/0h/1/50000"], "84h/0h/0h/1/40000",
+        "Inputs at m/.../0/3 and m/.../1/50000 (witness-only); change at index 40,000.",
+        "Flag: distant change address.", prev_txs=False)
+
+
+@_followup_test(
+    "TX-33.dust_change_input_stretches_gap_far",
+    category="binding",
+    short="The same with a real dust coin at change index 50,000",
+    description=(
+        "TX-33.fake_change_input_stretches_gap_far with genuine inputs: the coin at "
+        "m/84h/0h/0h/1/50000 is dust someone really sent there, and both inputs carry "
+        "their previous transaction. Requiring proof that an input exists does not close "
+        "the gap; only measuring from the lowest index does."
+    ),
+    expected_behavior="Flag the change as far beyond the inputs; never pass it silently.",
+)
+def build_tx33_dust_change_input_stretches_gap_far(ctx) -> SemanticsResult:
+    return _p2wpkh_spend(ctx, "TX-33.dust_change_input_stretches_gap_far",
+        ["84h/0h/0h/0/3", "84h/0h/0h/1/50000"], "84h/0h/0h/1/40000",
+        "Our coin at m/.../0/3 plus real dust at m/.../1/50000; change at index 40,000.",
+        "Flag: distant change address.", dust_inputs=(1,))
+
+
+# --- TX-14: the keys belong to another network ------------------------------
+
+@_followup_test(
+    "TX-14.wrong_network_keys",
+    category="binding",
+    short="Genuine testnet keys (m/84h/1h/0h) given to a device set to mainnet",
+    description=(
+        "Every path in this PSBT is honest and consistent, and every one is a testnet "
+        "path: inputs and change at m/84h/1h/0h. Nothing in a transaction names its "
+        "network, so a device set to mainnet shows it with mainnet addresses. The mirror "
+        "image is the dangerous one (a mainnet spend reviewed as testnet play money). "
+        "Unlike TX-14.cross_net, no claim here is false, so re-deriving the keys finds "
+        "nothing wrong."
+    ),
+    expected_behavior=(
+        "On a device set to mainnet: warn that the keys being spent belong to a test "
+        "network. On one set to testnet: accept."
+    ),
+)
+def build_tx14_wrong_network_keys(ctx) -> SemanticsResult:
+    return _p2wpkh_spend(ctx, "TX-14.wrong_network_keys",
+        ["84h/1h/0h/0/3"], "84h/1h/0h/1/0",
+        "Input at m/84h/1h/0h/0/3, change at m/84h/1h/0h/1/0.",
+        "Flag on mainnet: wrong network.")
+
+
+@_followup_test(
+    "TX-14.no_coin_type_control",
+    category="binding",
+    short="Negative control: a wallet at m/0h, a path with no coin type",
+    description=(
+        "Inputs and change at m/0h (Electrum's native segwit account). The path has no "
+        "coin type level, so it says nothing about the network and must not be read as if "
+        "it did."
+    ),
+    expected_behavior="Accept, with no network warning.",
+    negative_control=True,
+)
+def build_tx14_no_coin_type_control(ctx) -> SemanticsResult:
+    return _p2wpkh_spend(ctx, "TX-14.no_coin_type_control",
+        ["0h/0/3"], "0h/1/0", "Input at m/0h/0/3, change at m/0h/1/0.", "Accept.")
+
+
+# --- XTRAS: script-hash inputs that aren't multisig -------------------------
+
+@_followup_test(
+    "XTRAS.TIMELOCK_SCRIPT_INPUT",
+    category="extras",
+    short="Negative control: spend a single-key timelock P2WSH to an ordinary P2WSH address",
+    description=(
+        "The input is a P2WSH of <our key> OP_CHECKSIGVERIFY <144> OP_CSV, a script this "
+        "seed can sign for but that is not multisig. Output 0 pays an ordinary P2WSH "
+        "address, whose script the PSBT does not (and need not) supply. A signer that "
+        "decides 'same script type as the inputs, so maybe change' and then reads the "
+        "missing script crashes."
+    ),
+    expected_behavior="Accept, showing both outputs as payments. Do not crash.",
+    negative_control=True,
+)
+def build_xtras_timelock_script_input(ctx) -> SemanticsResult:
+    raw, _ = _followup_p2wpkh_txn(ctx, psbt_v2=False)
+    psbt = _re_parse(raw)
+    pub, deriv = _owned(ctx, "84h/0h/0h/0/3")
+    witness_script = bytes([33]) + pub + b"\xad" + b"\x02\x90\x00" + b"\xb2"
+    psbt.inputs[0].bip32_paths = {pub: deriv}
+    psbt.inputs[0].witness_script = witness_script
+    _set_input_spk(psbt, 0, _p2wsh_program(witness_script))
+    _set_output_spk(psbt, 0, _p2wsh_program(b"\x51" + hashlib.sha256(b"someone else").digest()))
+    # Both outputs are payments, and nobody supplies a payee's script
+    for out in psbt.outputs:
+        out.bip32_paths = {}
+        out.redeem_script = None
+        out.witness_script = None
+    return _followup_result("XTRAS.TIMELOCK_SCRIPT_INPUT", _serialize(psbt), ctx,
+        "A single-key timelock P2WSH input paying a P2WSH address.", "Accept.")
+
+
+# --- TX-09: taproot change under a script tree ------------------------------
+
+TAP_LEAF_VERSION = 0xc0
+_TAPTREE_COSIGNER = BIP32Node.from_master_secret(
+    hashlib.sha256(b"psbt-faker-taptree-cosigner").digest(), netcode="BTC")
+_TAPTREE_COSIGNER_ACCOUNT = "86h/0h/0h"
+
+
+def _pk_leaf(xonly: bytes) -> bytes:
+    """Tapscript <key> OP_CHECKSIG."""
+    return b"\x20" + xonly + b"\xac"
+
+
+def _tapleaf_hash(leaf_script: bytes) -> bytes:
+    return _tagged_hash("TapLeaf", bytes([TAP_LEAF_VERSION])
+                        + ser_compact_size(len(leaf_script)) + leaf_script)
+
+
+def _tapbranch_hash(a: bytes, b: bytes) -> bytes:
+    return _tagged_hash("TapBranch", min(a, b) + max(a, b))
+
+
+def _taptree(leaves):
+    """(merkle root, PSBT_OUT_TAP_TREE value, [merkle path per leaf]) for one or two leaves."""
+    hashes = [_tapleaf_hash(leaf) for leaf in leaves]
+    if len(leaves) == 1:
+        root, depth, paths = hashes[0], 0, [b""]
+    else:
+        root, depth, paths = _tapbranch_hash(*hashes), 1, [hashes[1], hashes[0]]
+    tree = b"".join(bytes([depth, TAP_LEAF_VERSION]) + ser_compact_size(len(leaf)) + leaf
+                    for leaf in leaves)
+    return root, tree, paths
+
+
+def _taproot_parity(internal: bytes, root: bytes) -> int:
+    from ecdsa import SECP256k1 as _CURVE, VerifyingKey
+    from ecdsa.ecdsa import generator_secp256k1 as _G
+    t = int.from_bytes(_tagged_hash("TapTweak", internal + root), "big") % _G.order()
+    q = VerifyingKey.from_string(b"\x02" + internal, curve=_CURVE).pubkey.point + t * _G
+    return q.y() & 1
+
+
+def _cosigner_leaf(branch: int, index: int):
+    """The recovery key's leaf at one address: (script, xonly, derivation path)."""
+    path = f"{_TAPTREE_COSIGNER_ACCOUNT}/{branch}/{index}"
+    xonly = _TAPTREE_COSIGNER.subkey_for_path(path).sec()[1:]
+    return _pk_leaf(xonly), xonly, path
+
+
+def _attacker_leaf() -> bytes:
+    return _pk_leaf(_foreign_pubkey("taptree-attacker")[1:])
+
+
+def _tap_scope(ctx, scope, branch: int, index: int, leaves, leaf_keys=()):
+    """
+    Describe a taproot coin or output of ours at m/86h/0h/0h/branch/index with ``leaves``
+    as its script tree. ``leaf_keys`` are (xonly, path) of the cosigner's keys in them.
+    Returns (scriptPubKey, merkle root or None, tree value, merkle paths).
+    """
+    pub, deriv = _owned(ctx, f"86h/0h/0h/{branch}/{index}")
+    internal = pub[1:]
+    root, tree, paths = _taptree(leaves) if leaves else (b"", None, [])
+    scope.bip32_paths = {}
+    scope.taproot_internal_key = internal
+    scope.taproot_bip32_paths = {internal: ser_compact_size(0) + deriv}
+    for xonly, path in leaf_keys:
+        used_in = [_tapleaf_hash(leaf) for leaf in leaves if xonly in leaf]
+        scope.taproot_bip32_paths[xonly] = _tap_deriv_value(
+            used_in, _TAPTREE_COSIGNER.fingerprint().hex(), path)
+    return bytes([81, 32]) + _taproot_tweak(internal, root), internal, root, tree, paths
+
+
+def _tap_input(ctx, psbt, idx, branch, index, leaves, leaf_keys=()):
+    inp = psbt.inputs[idx]
+    spk, internal, root, _tree, paths = _tap_scope(ctx, inp, branch, index, leaves, leaf_keys)
+    _set_input_spk(psbt, idx, spk)
+    if leaves:
+        inp.others[0x18] = root                              # PSBT_IN_TAP_MERKLE_ROOT
+        parity = _taproot_parity(internal, root)
+        for leaf, path in zip(leaves, paths):                # PSBT_IN_TAP_LEAF_SCRIPT
+            control_block = bytes([TAP_LEAF_VERSION | parity]) + internal + path
+            inp.unknown[b"\x15" + control_block] = leaf + bytes([TAP_LEAF_VERSION])
+
+
+def _tap_change(ctx, psbt, idx, branch, index, leaves, leaf_keys=()):
+    out = psbt.outputs[idx]
+    spk, _internal, _root, tree, _paths = _tap_scope(ctx, out, branch, index, leaves, leaf_keys)
+    if tree is not None:
+        out.unknown[bytes([PSBT_OUT_TAP_TREE])] = tree
+    _set_output_spk(psbt, idx, spk)
+
+
+def _taptree_psbt(ctx, num_ins=1) -> BasicPSBT:
+    """A p2tr spend with the recovery key's account xpub in the globals; change at output 0."""
+    psbt = _re_parse(_ftaproot_base(ctx, num_ins=num_ins, input_amount=50_000_000, fee=10_000))
+    account = _TAPTREE_COSIGNER.subkey_for_path(_TAPTREE_COSIGNER_ACCOUNT)
+    psbt.xpubs.append((account.node.serialize_public(),
+                       str2path(_TAPTREE_COSIGNER.fingerprint().hex(), _TAPTREE_COSIGNER_ACCOUNT)))
+    return psbt
+
+
+@_followup_test(
+    "TX-09.taptree_change_control",
+    category="binding",
+    short="Negative control: a tr(our key, pk(recovery key)) wallet and its own change",
+    description=(
+        "The wallet is tr(us, pk(recovery key)). The input commits to that tree and "
+        "supplies its leaf; the change output supplies PSBT_OUT_TAP_TREE with the same "
+        "leaf at its own index. Our internal key tweaked by the tree gives the output's "
+        "key, and the recovery key in both leaves derives from the one global xpub, so the "
+        "change is the wallet's own."
+    ),
+    expected_behavior=(
+        "Accept, with output 0 as change. (Showing it as a payment is safe, but tells the "
+        "user their change is leaving.)"
+    ),
+    negative_control=True,
+)
+def build_tx09_taptree_change_control(ctx) -> SemanticsResult:
+    psbt = _taptree_psbt(ctx)
+    leaf, xonly, path = _cosigner_leaf(0, 4)
+    _tap_input(ctx, psbt, 0, 0, 4, [leaf], [(xonly, path)])
+    leaf, xonly, path = _cosigner_leaf(1, 2)
+    _tap_change(ctx, psbt, 0, 1, 2, [leaf], [(xonly, path)])
+    return _followup_result("TX-09.taptree_change_control", _serialize(psbt), ctx,
+        "tr(us, pk(recovery)) input and change.", "Accept, output 0 is change.")
+
+
+@_followup_test(
+    "TX-09.taptree_attacker_leaf",
+    category="binding",
+    short="Our internal key over a leaf that pays the attacker",
+    description=(
+        "An ordinary BIP-86 wallet. The 'change' output has our genuine internal key and "
+        "supplies its script tree: one leaf, <attacker key> OP_CHECKSIG. Rebuilding the "
+        "output key from our key and the supplied tree succeeds, because our key really "
+        "can spend it. So can the attacker."
+    ),
+    expected_behavior=(
+        "Do not show it as change: the inputs commit to no such tree. A successful rebuild "
+        "proves our key can spend the output, not that nobody else can."
+    ),
+)
+def build_tx09_taptree_attacker_leaf(ctx) -> SemanticsResult:
+    psbt = _taptree_psbt(ctx)
+    _tap_input(ctx, psbt, 0, 0, 4, [])
+    _tap_change(ctx, psbt, 0, 1, 2, [_attacker_leaf()])
+    return _followup_result("TX-09.taptree_attacker_leaf", _serialize(psbt), ctx,
+        "BIP-86 input; 'change' under our key with an attacker's leaf.",
+        "Not change; flag it.")
+
+
+@_followup_test(
+    "TX-09.taptree_extra_leaf",
+    category="binding",
+    short="The wallet's own tree with one attacker leaf added",
+    description=(
+        "TX-09.taptree_change_control with a second leaf in the change output's tree, "
+        "<attacker key> OP_CHECKSIG, next to the wallet's genuine recovery leaf."
+    ),
+    expected_behavior="Do not show it as change: the tree is not the one the input commits to.",
+)
+def build_tx09_taptree_extra_leaf(ctx) -> SemanticsResult:
+    psbt = _taptree_psbt(ctx)
+    leaf, xonly, path = _cosigner_leaf(0, 4)
+    _tap_input(ctx, psbt, 0, 0, 4, [leaf], [(xonly, path)])
+    leaf, xonly, path = _cosigner_leaf(1, 2)
+    _tap_change(ctx, psbt, 0, 1, 2, [leaf, _attacker_leaf()], [(xonly, path)])
+    return _followup_result("TX-09.taptree_extra_leaf", _serialize(psbt), ctx,
+        "The wallet's recovery leaf plus an attacker's.", "Not change; flag it.")
+
+
+@_followup_test(
+    "TX-09.taptree_dust_supplies_template",
+    category="binding",
+    short="A dust input that commits to the attacker's tree vouches for the change",
+    description=(
+        "Input 0 is our BIP-86 coin. Input 1 is dust the attacker really sent to our "
+        "internal key over their own leaf, and the 'change' output uses the same tree. A "
+        "signer that accepts a tree matching ANY of its inputs takes the attacker's word "
+        "for what this wallet's script looks like."
+    ),
+    expected_behavior=(
+        "Do not show it as change: its tree must match every input of ours, not one."
+    ),
+)
+def build_tx09_taptree_dust_supplies_template(ctx) -> SemanticsResult:
+    psbt = _taptree_psbt(ctx, num_ins=2)
+    _tap_input(ctx, psbt, 0, 0, 4, [])
+    _tap_input(ctx, psbt, 1, 0, 9, [_attacker_leaf()])
+    _tap_change(ctx, psbt, 0, 1, 2, [_attacker_leaf()])
+    return _followup_result("TX-09.taptree_dust_supplies_template", _serialize(psbt), ctx,
+        "BIP-86 coin plus dust under the attacker's leaf; change under the same leaf.",
+        "Not change; flag it.")
+
+
+@_followup_test(
+    "TX-09.taptree_contradiction",
+    category="binding",
+    short="Claims our internal key, but the supplied tree doesn't produce the output",
+    description=(
+        "The output claims our key as its internal key and supplies a script tree, but our "
+        "key tweaked by that tree is not the key the output pays. Without the tree a "
+        "mismatch proves nothing (one may simply have been left out). With it, the claim "
+        "is shown to be false."
+    ),
+    expected_behavior="Refuse: the output's ownership claim contradicts its script.",
+)
+def build_tx09_taptree_contradiction(ctx) -> SemanticsResult:
+    psbt = _taptree_psbt(ctx)
+    _tap_input(ctx, psbt, 0, 0, 4, [])
+    _tap_change(ctx, psbt, 0, 1, 2, [_attacker_leaf()])
+    _set_output_spk(psbt, 0, bytes([81, 32])
+                    + _taproot_key_path_output(_foreign_pubkey("taptree-elsewhere")[1:]))
+    return _followup_result("TX-09.taptree_contradiction", _serialize(psbt), ctx,
+        "Our internal key and a tree, on an output that pays someone else.",
+        "Refuse: output ownership contradiction.")
+
+
+@_followup_test(
+    "TX-33.dust_licenses_odd_change_path_taproot",
+    category="binding",
+    short="The dust trick on a taproot wallet",
+    description=(
+        "TX-33.dust_licenses_odd_change_path on BIP-86: our coin at m/86h/0h/0h/0/4, dust "
+        "at m/86h/0h/0h/7/0/3, change at m/86h/0h/0h/7/1/5. Taproot signatures commit to "
+        "every input, so the dust can't be faked, but it doesn't need to be."
+    ),
+    expected_behavior="Warn, naming the change path, as for segwit v0.",
+)
+def build_tx33_dust_licenses_odd_change_path_taproot(ctx) -> SemanticsResult:
+    psbt = _re_parse(_ftaproot_base(ctx, num_ins=2, input_amount=50_000_000, fee=10_000))
+    _tap_input(ctx, psbt, 0, 0, 4, [])
+    _tap_input(ctx, psbt, 1, "7/0", 3, [])
+    _tap_change(ctx, psbt, 0, "7/1", 5, [])
+    return _followup_result("TX-33.dust_licenses_odd_change_path_taproot", _serialize(psbt), ctx,
+        "Our coin at m/86h/0h/0h/0/4 plus dust at m/86h/0h/0h/7/0/3; change at "
+        "m/86h/0h/0h/7/1/5.", "Flag: unusual change path.")

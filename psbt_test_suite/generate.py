@@ -482,7 +482,8 @@ def build_malicious():
             continue
         is_taproot = t.test_id.startswith((
             "TX-21.taproot", "TX-22.taproot", "TX-23.forged_taproot_claim",
-            "TX-31.taproot"))
+            "TX-31.taproot", "TX-09.taptree",
+            "TX-33.dust_licenses_odd_change_path_taproot"))
         r = t.build(_taproot_ctx() if is_taproot else _semantics_ctx(psbt_v2=False))
         out.append((t, r))
         if t.test_id in MALICIOUS_V2_SUBSET:

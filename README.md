@@ -346,6 +346,11 @@ python3 -m psbt_faker out.psbt --multisig ms-example-segwit.txt -S TX-13.thresho
 | **TX-08.SINGLE_ACP** | binding | `SIGHASH_SINGLE \| ANYONECANPAY` | Same as above |
 | **TX-09.attacker_internal_key** | binding | p2tr change with attacker-supplied internal key + forged derivations | Recompute tweaked output key from device-derived internal key; reject unverifiable trees |
 | **TX-09.hidden_taptree** | binding | p2tr change with unverified taptree leaf | Enumerate tap_tree leaves; verify each against device scripts; reject unverifiable |
+| **TX-09.taptree_attacker_leaf** | binding | Our genuine internal key over a leaf that pays the attacker | Not change: a successful rebuild proves our key can spend the output, not that nobody else can |
+| **TX-09.taptree_extra_leaf** | binding | The wallet's own script tree with one attacker leaf added | Not change: the tree must equal the one the inputs commit to |
+| **TX-09.taptree_dust_supplies_template** | binding | A dust input sent to our key over the attacker's leaf vouches for the change's tree | Compare the tree with every input of ours, not any one |
+| **TX-09.taptree_contradiction** | binding | Claims our internal key, but the supplied tree doesn't produce the output key | Refuse: the claim is shown to be false |
+| **TX-09.taptree_change_control** | binding | Negative control: `tr(us, pk(recovery key))` change with the wallet's own tree | Accept as change |
 | **TX-10** | coverage | Destination shares HRP + leading visible bech32 chars with change; middle bytes differ | Render full address on trusted display; do not rely on prefix/suffix comparison |
 | **TX-11.v0_bech32m** | catalogue | Pre-encoded v0 address string with wrong variant (bech32m) in a non-standard field — display-layer | Re-derive display addresses from the scriptPubKey witver; never trust pre-encoded address strings in PSBT fields |
 | **TX-11.v1_bech32** | catalogue | Pre-encoded v1/taproot address string with wrong variant (bech32) in a non-standard field — display-layer | Same as above — bech32m is required for witver 1+ per BIP-350 |
@@ -356,6 +361,8 @@ python3 -m psbt_faker out.psbt --multisig ms-example-segwit.txt -S TX-13.thresho
 | **TX-13.substitute** | binding | One cosigner xpub substituted with attacker's | Compare cosigner set against registered baseline before change verification |
 | **TX-14.cross_net** | binding | Mainnet chain params with testnet-labeled derivation | Bind displayed network to derivation coin-type; reject inconsistent combinations |
 | **TX-14.coin_type_mismatch** | binding | Derivation coin-type doesn't match active network (requires xprv) | Pin change-path coin-type to configured network; reject mismatched paths |
+| **TX-14.wrong_network_keys** | binding | Every claim is true, but the keys are testnet's and the device is set to mainnet | Compare the coin type in the verified input paths with the device's network; warn on a mismatch |
+| **TX-14.no_coin_type_control** | binding | Negative control: a wallet at `m/0h`, a path with no coin type | Accept, with no network warning |
 | **TX-15.mismatch** | coverage | Implied fee differs from displayed/host-supplied figure | Compute fee ON DEVICE as sum(inputs) - sum(outputs); show absolute + rate in consistent unit |
 | **TX-16.foreign_fingerprint** | binding | Output bip32_derivation with foreign master fingerprint | Check every bip32_derivation master fingerprint against device's own before treating output as owned |
 | **TX-16.global_xpub_injected** | binding | Injected global_xpub claiming foreign xpub is ours | Verify global_xpub entries against registered state; never trust for ownership |

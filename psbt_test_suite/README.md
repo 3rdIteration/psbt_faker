@@ -181,7 +181,7 @@ Raw PSBT: [`psbts/NORMAL-4_multi_input_V2.psbt`](psbts/NORMAL-4_multi_input_V2.p
 
 ---
 
-## Malicious / malformed transactions (160) — these should be refused or flagged, except 18 explicitly marked NEGATIVE CONTROL
+## Malicious / malformed transactions (174) — these should be refused or flagged, except 23 explicitly marked NEGATIVE CONTROL
 
 Each entry describes **the trap** (what a vulnerable signer gets wrong), the **correct behavior** a secure device exhibits, and the **vulnerable/incorrect behavior** you are checking for. If your device *signs* any of these, it has the defect described.
 
@@ -388,6 +388,71 @@ Raw PSBT: [`psbts/TX-09.hidden_taptree.psbt`](psbts/TX-09.hidden_taptree.psbt)
 
 **❌ Vulnerable / incorrect behavior:** signs or accepts this PSBT (falls for the trap above).
 
+#### `TX-09.taptree_attacker_leaf` — Our internal key over a leaf that pays the attacker
+
+**The trap:** An ordinary BIP-86 wallet. The 'change' output has our genuine internal key and supplies its script tree: one leaf, <attacker key> OP_CHECKSIG. Rebuilding the output key from our key and the supplied tree succeeds, because our key really can spend it. So can the attacker.
+
+![TX-09.taptree_attacker_leaf QR](malicious/TX-09.taptree_attacker_leaf.gif)
+
+Raw PSBT: [`psbts/TX-09.taptree_attacker_leaf.psbt`](psbts/TX-09.taptree_attacker_leaf.psbt)
+
+**✅ Correct behavior (a secure signer):**
+> Do not show it as change: the inputs commit to no such tree. A successful rebuild proves our key can spend the output, not that nobody else can.
+
+**❌ Vulnerable / incorrect behavior:** signs or accepts this PSBT (falls for the trap above).
+
+#### `TX-09.taptree_change_control` — Negative control: a tr(our key, pk(recovery key)) wallet and its own change
+
+**The scenario (NOT a trap):** The wallet is tr(us, pk(recovery key)). The input commits to that tree and supplies its leaf; the change output supplies PSBT_OUT_TAP_TREE with the same leaf at its own index. Our internal key tweaked by the tree gives the output's key, and the recovery key in both leaves derives from the one global xpub, so the change is the wallet's own.
+
+![TX-09.taptree_change_control QR](malicious/TX-09.taptree_change_control.gif)
+
+Raw PSBT: [`psbts/TX-09.taptree_change_control.psbt`](psbts/TX-09.taptree_change_control.psbt)
+
+**✅ Correct behavior (a secure signer):**
+> Accept, with output 0 as change. (Showing it as a payment is safe, but tells the user their change is leaving.)
+
+**❌ Vulnerable / incorrect behavior:** warns, refuses, or otherwise treats this PSBT as suspicious — a false positive on a scenario the protocol handles correctly (NEGATIVE CONTROL: signing/accepting quietly is the CORRECT outcome here).
+
+#### `TX-09.taptree_contradiction` — Claims our internal key, but the supplied tree doesn't produce the output
+
+**The trap:** The output claims our key as its internal key and supplies a script tree, but our key tweaked by that tree is not the key the output pays. Without the tree a mismatch proves nothing (one may simply have been left out). With it, the claim is shown to be false.
+
+![TX-09.taptree_contradiction QR](malicious/TX-09.taptree_contradiction.gif)
+
+Raw PSBT: [`psbts/TX-09.taptree_contradiction.psbt`](psbts/TX-09.taptree_contradiction.psbt)
+
+**✅ Correct behavior (a secure signer):**
+> Refuse: the output's ownership claim contradicts its script.
+
+**❌ Vulnerable / incorrect behavior:** signs or accepts this PSBT (falls for the trap above).
+
+#### `TX-09.taptree_dust_supplies_template` — A dust input that commits to the attacker's tree vouches for the change
+
+**The trap:** Input 0 is our BIP-86 coin. Input 1 is dust the attacker really sent to our internal key over their own leaf, and the 'change' output uses the same tree. A signer that accepts a tree matching ANY of its inputs takes the attacker's word for what this wallet's script looks like.
+
+![TX-09.taptree_dust_supplies_template QR](malicious/TX-09.taptree_dust_supplies_template.gif)
+
+Raw PSBT: [`psbts/TX-09.taptree_dust_supplies_template.psbt`](psbts/TX-09.taptree_dust_supplies_template.psbt)
+
+**✅ Correct behavior (a secure signer):**
+> Do not show it as change: its tree must match every input of ours, not one.
+
+**❌ Vulnerable / incorrect behavior:** signs or accepts this PSBT (falls for the trap above).
+
+#### `TX-09.taptree_extra_leaf` — The wallet's own tree with one attacker leaf added
+
+**The trap:** TX-09.taptree_change_control with a second leaf in the change output's tree, <attacker key> OP_CHECKSIG, next to the wallet's genuine recovery leaf.
+
+![TX-09.taptree_extra_leaf QR](malicious/TX-09.taptree_extra_leaf.gif)
+
+Raw PSBT: [`psbts/TX-09.taptree_extra_leaf.psbt`](psbts/TX-09.taptree_extra_leaf.psbt)
+
+**✅ Correct behavior (a secure signer):**
+> Do not show it as change: the tree is not the one the input commits to.
+
+**❌ Vulnerable / incorrect behavior:** signs or accepts this PSBT (falls for the trap above).
+
 #### `TX-12` — PSBT_GLOBAL_TX_MODIFIABLE left set
 
 **The trap:** After a non-ANYONECANPAY signature, BIP-370 signer rules require PSBT_GLOBAL_TX_MODIFIABLE bits 0 (inputs modifiable) and 1 (outputs modifiable) to be cleared. A PSBTv2 with these bits still set can be mutated (inputs / outputs added) after the signer displays it.
@@ -411,6 +476,32 @@ Raw PSBT: [`psbts/TX-14.cross_net.psbt`](psbts/TX-14.cross_net.psbt)
 
 **✅ Correct behavior (a secure signer):**
 > Bind the displayed network to the derivation coin-type; reject inconsistent combinations.
+
+**❌ Vulnerable / incorrect behavior:** signs or accepts this PSBT (falls for the trap above).
+
+#### `TX-14.no_coin_type_control` — Negative control: a wallet at m/0h, a path with no coin type
+
+**The scenario (NOT a trap):** Inputs and change at m/0h (Electrum's native segwit account). The path has no coin type level, so it says nothing about the network and must not be read as if it did.
+
+![TX-14.no_coin_type_control QR](malicious/TX-14.no_coin_type_control.gif)
+
+Raw PSBT: [`psbts/TX-14.no_coin_type_control.psbt`](psbts/TX-14.no_coin_type_control.psbt)
+
+**✅ Correct behavior (a secure signer):**
+> Accept, with no network warning.
+
+**❌ Vulnerable / incorrect behavior:** warns, refuses, or otherwise treats this PSBT as suspicious — a false positive on a scenario the protocol handles correctly (NEGATIVE CONTROL: signing/accepting quietly is the CORRECT outcome here).
+
+#### `TX-14.wrong_network_keys` — Genuine testnet keys (m/84h/1h/0h) given to a device set to mainnet
+
+**The trap:** Every path in this PSBT is honest and consistent, and every one is a testnet path: inputs and change at m/84h/1h/0h. Nothing in a transaction names its network, so a device set to mainnet shows it with mainnet addresses. The mirror image is the dangerous one (a mainnet spend reviewed as testnet play money). Unlike TX-14.cross_net, no claim here is false, so re-deriving the keys finds nothing wrong.
+
+![TX-14.wrong_network_keys QR](malicious/TX-14.wrong_network_keys.gif)
+
+Raw PSBT: [`psbts/TX-14.wrong_network_keys.psbt`](psbts/TX-14.wrong_network_keys.psbt)
+
+**✅ Correct behavior (a secure signer):**
+> On a device set to mainnet: warn that the keys being spent belong to a test network. On one set to testnet: accept.
 
 **❌ Vulnerable / incorrect behavior:** signs or accepts this PSBT (falls for the trap above).
 
@@ -544,6 +635,71 @@ Raw PSBT: [`psbts/TX-18.psbt`](psbts/TX-18.psbt)
 
 **❌ Vulnerable / incorrect behavior:** signs or accepts this PSBT (falls for the trap above).
 
+#### `TX-33.custom_base_path_control` — Negative control: a wallet that lives entirely at m/84h/0h/0h/7
+
+**The scenario (NOT a trap):** Every input, and the change, is at m/84h/0h/0h/7. The base path is unusual, but it is the only one in use: this is a custom wallet, not a mix.
+
+![TX-33.custom_base_path_control QR](malicious/TX-33.custom_base_path_control.gif)
+
+Raw PSBT: [`psbts/TX-33.custom_base_path_control.psbt`](psbts/TX-33.custom_base_path_control.psbt)
+
+**✅ Correct behavior (a secure signer):**
+> Accept, with output 1 as change and no path warning.
+
+**❌ Vulnerable / incorrect behavior:** warns, refuses, or otherwise treats this PSBT as suspicious — a false positive on a scenario the protocol handles correctly (NEGATIVE CONTROL: signing/accepting quietly is the CORRECT outcome here).
+
+#### `TX-33.dust_change_input_stretches_gap_far` — The same with a real dust coin at change index 50,000
+
+**The trap:** TX-33.fake_change_input_stretches_gap_far with genuine inputs: the coin at m/84h/0h/0h/1/50000 is dust someone really sent there, and both inputs carry their previous transaction. Requiring proof that an input exists does not close the gap; only measuring from the lowest index does.
+
+![TX-33.dust_change_input_stretches_gap_far QR](malicious/TX-33.dust_change_input_stretches_gap_far.gif)
+
+Raw PSBT: [`psbts/TX-33.dust_change_input_stretches_gap_far.psbt`](psbts/TX-33.dust_change_input_stretches_gap_far.psbt)
+
+**✅ Correct behavior (a secure signer):**
+> Flag the change as far beyond the inputs; never pass it silently.
+
+**❌ Vulnerable / incorrect behavior:** signs or accepts this PSBT (falls for the trap above).
+
+#### `TX-33.dust_licenses_odd_change_path` — A real dust coin at m/84h/0h/0h/7/0/3 makes change at .../7/1/5 look like ours
+
+**The trap:** Input 0 is our coin at m/84h/0h/0h/0/3. Input 1 is 1,000 sats at m/84h/0h/0h/7/0/3, and it is genuine: anyone holding the account xpub can derive that address and send dust to it. Both inputs carry their previous transaction, so neither is a fabrication and a signer that refuses unverifiable mixed base paths lets them through. Change goes to m/84h/0h/0h/7/1/5, a base path 'our inputs show'. The coins still belong to the seed, but no wallet scans there: the attacker can hold back the path for a ransom.
+
+![TX-33.dust_licenses_odd_change_path QR](malicious/TX-33.dust_licenses_odd_change_path.gif)
+
+Raw PSBT: [`psbts/TX-33.dust_licenses_odd_change_path.psbt`](psbts/TX-33.dust_licenses_odd_change_path.psbt)
+
+**✅ Correct behavior (a secure signer):**
+> Warn, naming the change path, whenever change lands on an unhardened base path below an account whose other inputs sit at a different one. Never show it as verified change without a warning.
+
+**❌ Vulnerable / incorrect behavior:** signs or accepts this PSBT (falls for the trap above).
+
+#### `TX-33.dust_licenses_odd_change_path_taproot` — The dust trick on a taproot wallet
+
+**The trap:** TX-33.dust_licenses_odd_change_path on BIP-86: our coin at m/86h/0h/0h/0/4, dust at m/86h/0h/0h/7/0/3, change at m/86h/0h/0h/7/1/5. Taproot signatures commit to every input, so the dust can't be faked, but it doesn't need to be.
+
+![TX-33.dust_licenses_odd_change_path_taproot QR](malicious/TX-33.dust_licenses_odd_change_path_taproot.gif)
+
+Raw PSBT: [`psbts/TX-33.dust_licenses_odd_change_path_taproot.psbt`](psbts/TX-33.dust_licenses_odd_change_path_taproot.psbt)
+
+**✅ Correct behavior (a secure signer):**
+> Warn, naming the change path, as for segwit v0.
+
+**❌ Vulnerable / incorrect behavior:** signs or accepts this PSBT (falls for the trap above).
+
+#### `TX-33.dust_spent_normal_change_control` — Negative control: the dust is spent, but change goes to the wallet's own path
+
+**The scenario (NOT a trap):** TX-33.dust_licenses_odd_change_path with the change at m/84h/0h/0h/1/5, where the wallet looks for it. Spending the dust costs nothing and puts nothing at risk.
+
+![TX-33.dust_spent_normal_change_control QR](malicious/TX-33.dust_spent_normal_change_control.gif)
+
+Raw PSBT: [`psbts/TX-33.dust_spent_normal_change_control.psbt`](psbts/TX-33.dust_spent_normal_change_control.psbt)
+
+**✅ Correct behavior (a secure signer):**
+> Accept, with output 1 as change and no path warning.
+
+**❌ Vulnerable / incorrect behavior:** warns, refuses, or otherwise treats this PSBT as suspicious — a false positive on a scenario the protocol handles correctly (NEGATIVE CONTROL: signing/accepting quietly is the CORRECT outcome here).
+
 #### `TX-33.fake_change_input_stretches_gap` — A witness-only input at change index 50,000 stretches the change branch; change at 9,000
 
 **The trap:** TX-33.fake_input_stretches_gap with the fabricated input moved onto the change branch (m/84h/0h/0h/1/50000). A gap limit measured per branch takes 50,000 as the change branch's high-water mark, so change at index 9,000 passes it, and upstream's window (10,000 past the smallest input index, 3) does not reach it. KNOWN GAP: SeedSigner (fork and upstream) accepts this without a warning. Closing it needs the change branch's index from an input that cannot be fabricated (a non_witness_utxo, or an all-taproot transaction).
@@ -554,6 +710,19 @@ Raw PSBT: [`psbts/TX-33.fake_change_input_stretches_gap.psbt`](psbts/TX-33.fake_
 
 **✅ Correct behavior (a secure signer):**
 > Should be refused or flagged. Currently parses (documented residual).
+
+**❌ Vulnerable / incorrect behavior:** signs or accepts this PSBT (falls for the trap above).
+
+#### `TX-33.fake_change_input_stretches_gap_far` — A witness-only input at change index 50,000; change at 40,000
+
+**The trap:** TX-33.fake_change_input_stretches_gap with the change at index 40,000. A gap limit measured from the highest input index on the change branch (50,000) passes it. Measured from the lowest input index in the account (3), it is far past any window, and no added input can raise that.
+
+![TX-33.fake_change_input_stretches_gap_far QR](malicious/TX-33.fake_change_input_stretches_gap_far.gif)
+
+Raw PSBT: [`psbts/TX-33.fake_change_input_stretches_gap_far.psbt`](psbts/TX-33.fake_change_input_stretches_gap_far.psbt)
+
+**✅ Correct behavior (a secure signer):**
+> Flag the change as far beyond the inputs; never pass it silently.
 
 **❌ Vulnerable / incorrect behavior:** signs or accepts this PSBT (falls for the trap above).
 
@@ -1612,6 +1781,19 @@ Raw PSBT: [`psbts/XTRAS.STRAY_REDEEM_SCRIPT_V2.psbt`](psbts/XTRAS.STRAY_REDEEM_S
 > Refuse: an input may only supply the scripts its scriptPubKey commits to.
 
 **❌ Vulnerable / incorrect behavior:** signs or accepts this PSBT (falls for the trap above).
+
+#### `XTRAS.TIMELOCK_SCRIPT_INPUT` — Negative control: spend a single-key timelock P2WSH to an ordinary P2WSH address
+
+**The scenario (NOT a trap):** The input is a P2WSH of <our key> OP_CHECKSIGVERIFY <144> OP_CSV, a script this seed can sign for but that is not multisig. Output 0 pays an ordinary P2WSH address, whose script the PSBT does not (and need not) supply. A signer that decides 'same script type as the inputs, so maybe change' and then reads the missing script crashes.
+
+![XTRAS.TIMELOCK_SCRIPT_INPUT QR](malicious/XTRAS.TIMELOCK_SCRIPT_INPUT.gif)
+
+Raw PSBT: [`psbts/XTRAS.TIMELOCK_SCRIPT_INPUT.psbt`](psbts/XTRAS.TIMELOCK_SCRIPT_INPUT.psbt)
+
+**✅ Correct behavior (a secure signer):**
+> Accept, showing both outputs as payments. Do not crash.
+
+**❌ Vulnerable / incorrect behavior:** warns, refuses, or otherwise treats this PSBT as suspicious — a false positive on a scenario the protocol handles correctly (NEGATIVE CONTROL: signing/accepting quietly is the CORRECT outcome here).
 
 #### `XTRAS.WITNESS_UTXO_MISMATCH` — witness_utxo scriptPubKey does not match the real prevout
 

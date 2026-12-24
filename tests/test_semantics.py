@@ -252,6 +252,8 @@ class TestFollowupVectorsAreDeterministic(unittest.TestCase):
         "XTRAS.OP_RETURN_RUNESTONE", "XTRAS.STRAY_REDEEM_SCRIPT", "XTRAS.WRONG_REDEEM_SCRIPT",
         "XTRAS.NESTED_CHANGE_NO_REDEEM", "TX-21.nested_bare_p2sh_claims_us_pays_other",
         "XTRAS.FOREIGN_INPUT_BAD_SCRIPT", "XTRAS.MS_NESTED_WRONG_WITNESS_SCRIPT",
+        "TX-33.dust_licenses_odd_change_path", "TX-14.wrong_network_keys",
+        "XTRAS.TIMELOCK_SCRIPT_INPUT",
     ]
 
     def test_rebuild_is_identical(self):
