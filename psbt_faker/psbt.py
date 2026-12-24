@@ -190,7 +190,7 @@ class BasicPSBTInput(PSBTSection):
             self.others[kt] = val
         elif kt == PSBT_IN_TAP_BIP32_DERIVATION:
             self.taproot_bip32_paths[key] = val
-        elif kt == PSBT_OUT_TAP_INTERNAL_KEY:
+        elif kt == PSBT_IN_TAP_INTERNAL_KEY:
             self.taproot_internal_key = val
         elif kt == PSBT_IN_TAP_KEY_SIG:
             self.taproot_key_sig = val

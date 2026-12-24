@@ -1,4 +1,7 @@
 click>=6.7
 ecdsa
 pycoin>=0.92.20241201
+# For --gif animated QR output (optional feature):
+qrcode>=7
+Pillow>=9
 # Optional: install python-secp256k1 for faster ECC operations

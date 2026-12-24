@@ -3,6 +3,7 @@ output.psbt
 foo*.psbt
 foo*.txt
 pp
+psbt_test_suite.zip
 
 
 # Byte-compiled / optimized / DLL files

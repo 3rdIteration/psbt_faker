@@ -7,7 +7,7 @@ from .segwit_addr import encode as bech32_encode
 from .psbt import BasicPSBT, BasicPSBTInput, BasicPSBTOutput
 from .base58 import encode_base58_checksum
 from .helpers import str2path, hash160
-from .serialize import uint256_from_str
+from .serialize import ser_compact_size, uint256_from_str
 from .bip32 import BIP32Node
 from .ctransaction import CTransaction, CTxIn, CTxOut, COutPoint
 
@@ -55,19 +55,27 @@ def _normalize_xfp(master_xfp):
     return master_xfp
 
 
-def make_change_addr(master_xfp, orig_der,  account_key, idx, style):
+def make_change_addr(master_xfp, orig_der,  account_key, idx, style, subpath=None):
     # provide script, pubkey and xpath for a legit-looking change output
+    #
+    # When ``subpath`` is given (e.g. ``"127/1/0"``) it overrides the default
+    # ``0/{idx}`` derivation applied below the account level. Used by the
+    # transaction-semantics test cases to construct change outputs at
+    # non-standard, attacker-reachable paths.
 
     redeem_scr, actual_scr = None, None
 
     master_xfp = _normalize_xfp(master_xfp)
 
-    if orig_der:
-        path = str2path(master_xfp, f"{orig_der}/0/{idx}")
-    else:
-        path = str2path(master_xfp, f"0/{idx}")
+    if subpath is None:
+        subpath = f"0/{idx}"
 
-    dest = account_key.subkey_for_path(f"0/{idx}")
+    if orig_der:
+        path = str2path(master_xfp, f"{orig_der}/{subpath}")
+    else:
+        path = str2path(master_xfp, subpath)
+
+    dest = account_key.subkey_for_path(subpath)
 
     target = dest.hash160()
     assert len(target) == 20
@@ -81,6 +89,19 @@ def make_change_addr(master_xfp, orig_der,  account_key, idx, style):
     elif style in ('p2wpkh-p2sh', 'p2sh-p2wpkh'):
         redeem_scr = bytes([0, 20]) + target
         actual_scr = bytes([0xa9, 0x14]) + hash160(redeem_scr) + bytes([0x87])
+    elif style in ('p2tr',):
+        # x-only key: leverage BIP-86 key-path-only change. We do not apply the
+        # BIP-341 output tweak here; ``p2tr`` semantics in this project expects
+        # a scriptPubKey of OP_1 <32-byte-key> and the caller treats the
+        # x-only pubkey as the internal key directly. This is deliberately
+        # weaker than a fully tweaked output (see TX-09 test cases).
+        xonly = dest.sec()[1:]
+        redeem_scr = bytes([81, 32]) + xonly
+        is_segwit = True
+        # BIP-371 tap_bip32_derivations value: <compact hash count (0 for
+        # key-path-only)><xfp 4B><path>. The bare str2path() result lacks the
+        # leading compact-size byte and would not parse as a taproot derivation.
+        return redeem_scr, actual_scr, is_segwit, xonly, ser_compact_size(0) + path
     else:
         raise ValueError('cant make fake change output of type: ' + style)
 
@@ -91,7 +112,24 @@ def fake_txn(num_ins, num_outs, master_xpub=None, fee=10000,
          outvals=None, segwit_in=False, wrapped=False, outstyles=None,
          change_outputs=[], op_return=None, psbt_v2=None, input_amount=1E8,
          locktime=0, sequences=None, is_testnet=False, partial=False,
-         master_xfp=None, master_origin=None):
+         master_xfp=None, master_origin=None,
+         change_subpaths=None, tx_modifiable=None,
+         op_return_outputs=None):
+    # ``change_subpaths``: optional ``{output_idx: "change_branch/address"}``
+    #   override for change outputs (used by semantics test cases). When
+    #   ``None`` each change output is derived at ``0/{idx}``.
+    # ``tx_modifiable``: optional byte (PSBT_GLOBAL_TX_MODIFIABLE) for PSBTv2
+    #   only. When ``None`` it is omitted.
+    # ``op_return_outputs``: optional list of ``(amount, data)`` tuples that
+    #   are appended to the transaction with explicit value, used so signers
+    #   see how they handle value-bearing OP_RETURNs. Same effect as
+    #   ``op_return`` — kept as a clearer alias for tests.
+
+    if op_return_outputs is not None:
+        op_return = list(op_return_outputs) if op_return is None else list(op_return) + list(op_return_outputs)
+
+    if change_subpaths is None:
+        change_subpaths = {}
 
     af = ("p2sh-p2wpkh" if wrapped else "p2wpkh") if segwit_in else "p2pkh"
 
@@ -136,8 +174,10 @@ def fake_txn(num_ins, num_outs, master_xpub=None, fee=10000,
         psbt.version = 2
         psbt.txn_version = 2
         psbt.input_count = num_ins
-        psbt.output_count = num_outs
+        psbt.output_count = num_outs + (len(op_return) if op_return else 0)
         psbt.fallback_locktime = locktime
+        if tx_modifiable is not None:
+            psbt.txn_modifiable = tx_modifiable
 
     txn = CTransaction()
     txn.nVersion = 2
@@ -237,8 +277,10 @@ def fake_txn(num_ins, num_outs, master_xpub=None, fee=10000,
             style = outstyles[i % len(outstyles)]
 
         if i in change_outputs:
+            subpath = change_subpaths.get(i)
             scr, act_scr, isw, pubkey, sp = make_change_addr(xfp_hex, orig_der,
-                                                             account_key, i, style)
+                                                             account_key, i, style,
+                                                             subpath=subpath)
 
             if len(pubkey) == 32:  # xonly
                 psbt.outputs[i].taproot_bip32_paths[pubkey] = sp
@@ -279,14 +321,18 @@ def fake_txn(num_ins, num_outs, master_xpub=None, fee=10000,
             op_return_size = len(data)
             if op_return_size < 76:
                 script = bytes([106, op_return_size]) + data
-            else:
+            elif op_return_size < 256:
                 script = bytes([106, 76, op_return_size]) + data
+            else:
+                # OP_PUSHDATA2 length-prefixed for completeness
+                script = bytes([106, 77]) + struct.pack('<H', op_return_size) + data
 
             op_ret_o = BasicPSBTOutput(idx=len(psbt.outputs))
             if psbt_v2:
                 op_ret_o.script = script
                 op_ret_o.amount = amount
-                psbt.output_count += 1
+                # output_count already accounts for op_return outputs at the
+                # top of this function; do not increment again.
             else:
                 op_return_out = CTxOut(amount, script)
                 txn.vout.append(op_return_out)
@@ -359,18 +405,34 @@ def make_ms_address(M, keys, idx, is_change, addr_fmt="p2wsh", testnet=1, bip67=
 def fake_ms_txn(num_ins, num_outs, M, keys, fee=10000, outvals=None,
                 outstyles=['p2wsh'], change_outputs=[], incl_xpubs=False,
                 input_amount=1E8, bip67=True, locktime=0, psbt_v2=False,
-                sequences=None, is_testnet=False, change_af=None):
+                sequences=None, is_testnet=False, change_af=None,
+                tx_modifiable=None, op_return_outputs=None,
+                attacker_keys=None):
     # make various size MULTISIG txn's ... completely fake and pointless values
     # - but has UTXO's to match needs
     # spending change outputs
+    # ``attacker_keys``: when provided (a list of (xfp, str_path, node) tuples
+    #   matching the ``keys`` shape), it is used INSTEAD of ``keys`` to build
+    #   the change outputs of this transaction. Inputs are still constructed
+    #   with the original ``keys`` so that signatures would still match, but
+    #   the change outputs validate against the attacker's public keys — which
+    #   is the TX-05 / TX-13 attack shape.
+    # ``tx_modifiable``: optional byte for PSBT_GLOBAL_TX_MODIFIABLE (v2 only).
+    # ``op_return_outputs``: optional list of ``(amount, data)`` appended to
+    #   the transaction with explicit value. Filled here for TX-02 / OP_RETURN
+    #   burn tests.
+    num_op_return = len(op_return_outputs) if op_return_outputs else 0
+    change_key_set = attacker_keys if attacker_keys is not None else keys
     psbt = BasicPSBT()
 
     if psbt_v2:
         psbt.version = 2
         psbt.txn_version = 2
         psbt.input_count = num_ins
-        psbt.output_count = num_outs
+        psbt.output_count = num_outs + num_op_return
         psbt.fallback_locktime = locktime
+        if tx_modifiable is not None:
+            psbt.txn_modifiable = tx_modifiable
 
     txn = CTransaction()
     txn.nVersion = 2
@@ -397,8 +459,13 @@ def fake_ms_txn(num_ins, num_outs, M, keys, fee=10000, outvals=None,
         if "p2wsh" in change_af:
             psbt.inputs[i].witness_script = script
 
-        if "p2sh" in change_af:
+        if change_af == "p2sh":
             psbt.inputs[i].redeem_script = script
+        elif "p2sh" in change_af:
+            # Nested segwit (p2sh-p2wsh): the redeem script is the p2wsh witness
+            # program that commits to the multisig witness script, not the multisig
+            # script itself.
+            psbt.inputs[i].redeem_script = b'\0\x20' + hashlib.sha256(script).digest()
 
         for pubkey, xfp_path in details:
             psbt.inputs[i].bip32_paths[pubkey] = xfp_path
@@ -452,8 +519,11 @@ def fake_ms_txn(num_ins, num_outs, M, keys, fee=10000, outvals=None,
     outputs = []
     for i in range(num_outs):
         if i in change_outputs:
-            # change outputs are always same as multisig address format
-            addr, scriptPubKey, scr, details = make_ms_address(M, keys, num_ins+i, False,
+            # change outputs are always same as multisig address format.
+            # When ``attacker_keys`` was supplied the change addresses validate
+            # against the attacker's keys while inputs still match ``keys`` —
+            # the TX-05 shape.
+            addr, scriptPubKey, scr, details = make_ms_address(M, change_key_set, num_ins+i, False,
                                                                addr_fmt=change_af, bip67=bip67)
 
             for pubkey, xfp_path in details:
@@ -461,7 +531,8 @@ def fake_ms_txn(num_ins, num_outs, M, keys, fee=10000, outvals=None,
 
             if 'w' in change_af:
                 psbt.outputs[i].witness_script = scr
-                if change_af.endswith('p2sh'):
+                # Either spelling of nested segwit ("p2sh-p2wsh" / "p2wsh-p2sh")
+                if 'p2sh' in change_af:
                     psbt.outputs[i].redeem_script = b'\0\x20' + hashlib.sha256(scr).digest()
             elif change_af.endswith('sh'):
                 psbt.outputs[i].redeem_script = scr
@@ -496,6 +567,26 @@ def fake_ms_txn(num_ins, num_outs, M, keys, fee=10000, outvals=None,
         txn.vout.append(h)
 
         outputs.append((h.nValue, scriptPubKey, (i in change_outputs)))
+
+    if op_return_outputs:
+        for amount, data in op_return_outputs:
+            op_return_size = len(data)
+            if op_return_size < 76:
+                script = bytes([106, op_return_size]) + data
+            elif op_return_size < 256:
+                script = bytes([106, 76, op_return_size]) + data
+            else:
+                script = bytes([106, 77]) + struct.pack('<H', op_return_size) + data
+
+            op_ret_o = BasicPSBTOutput(idx=len(psbt.outputs))
+            if psbt_v2:
+                op_ret_o.script = script
+                op_ret_o.amount = amount
+            else:
+                op_return_out = CTxOut(amount, script)
+                txn.vout.append(op_return_out)
+
+            psbt.outputs.append(op_ret_o)
 
     if not psbt_v2:
         psbt.txn = txn.serialize_with_witness()

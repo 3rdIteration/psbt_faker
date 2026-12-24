@@ -91,6 +91,53 @@ def derive_signing_node(
     return node
 
 
+# Extended public key version prefixes by (purpose, testnet), for display.
+_XPUB_VERSIONS = {
+    (84, False): 0x04B24746,  # zpub
+    (84, True): 0x045F1CF6,   # vpub
+    (49, False): 0x049D7CB2,  # ypub
+    (49, True): 0x044A5262,   # upub
+    (44, False): 0x0488B21E,  # xpub
+    (44, True): 0x043587CF,   # tpub
+}
+
+
+def derive_account_from_mnemonic(
+    mnemonic: str,
+    passphrase: str = "",
+    *,
+    testnet: bool = False,
+    segwit_in: bool = True,
+    wrapped: bool = False,
+    account: int = 0,
+) -> Tuple[str, bytes, str]:
+    """Derive an account-level extended public key and its master fingerprint.
+
+    Returns ``(xpub_str, master_fingerprint_bytes, derivation_path)`` where the
+    path is e.g. ``"84h/0h/0h"`` (account 0). The xpub uses the SLIP-0132 prefix
+    matching the purpose/network so it displays correctly on devices.
+    """
+
+    seed = mnemonic_to_seed(mnemonic, passphrase)
+    netcode = "BTC" if not testnet else "XTN"
+    master = BIP32Node.from_master_secret(seed, netcode=netcode)
+    xfp = master.fingerprint()
+
+    coin_type = int(testnet)
+    if segwit_in and not wrapped:
+        purpose = 84
+    elif wrapped:
+        purpose = 49
+    else:
+        purpose = 44
+
+    path = f"{purpose}h/{coin_type}h/{account}h"
+    account_node = master.subkey_for_path(path)
+    version = _XPUB_VERSIONS[(purpose, testnet)]
+    xpub = account_node.node.extended_public_key(version=version)
+    return xpub, xfp, path
+
+
 def sign_psbt(psbt: BasicPSBT, signing_root: BIP32Node, *, finalize: bool = True) -> Tuple[BasicPSBT, Optional[CTransaction]]:
     """Add signatures to a :class:`BasicPSBT` using the provided signing root."""
 
@@ -328,6 +375,7 @@ def _finalize_inputs(
 __all__ = [
     "SigningError",
     "SIGHASH_ALL",
+    "derive_account_from_mnemonic",
     "derive_signing_node",
     "mnemonic_to_seed",
     "sign_psbt",
